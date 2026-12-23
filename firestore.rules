@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function uid() { return request.auth.uid; }
+    function user(u) { return /databases/$(db)/documents/users/$(u); }
+    function pf(p) { return /databases/$(db)/documents/portfolios/$(p); }
+    function mem(p, u) { return /databases/$(db)/documents/portfolios/$(p)/members/$(u); }
+    function isMember(p) { return request.auth != null && exists(mem(p, uid())); }
+    function isLead(p) { return request.auth != null && get(mem(p, uid())).data.lead == true; }
+    function creating(p) { return request.auth != null && !exists(pf(p)) && getAfter(pf(p)).data.owner == uid(); }
+
+    match /users/{u} {
+      allow read, delete: if request.auth != null && uid() == u;
+      allow create, update: if request.auth != null && uid() == u
+        && request.resource.data.keys().hasOnly(['name', 'role'])
+        && request.resource.data.name == request.auth.token.name
+        && request.resource.data.role in ['member', 'cochair', 'faculty'];
+      match /joined/{p} {
+        allow read, delete: if request.auth != null && uid() == u;
+        allow create, update: if request.auth != null && uid() == u && request.resource.data.keys().hasOnly(['name'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+      }
+    }
+
+    match /portfolios/{p} {
+      function okData(d) {
+        return d.keys().hasOnly(['name', 'owner', 'rev', 'at', 'allow', 'rows'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && d.rows is list && d.rows.size() > 0 && d.rows.size() <= 300
+          && d.at is number && d.allow in ['buy', 'fund', 'spread', 'collar'];
+      }
+      allow get: if isMember(p);
+      allow create: if request.auth != null && okData(request.resource.data) && request.resource.data.owner == uid() && request.resource.data.rev == 1
+        && get(user(uid())).data.role in ['cochair', 'faculty'] && getAfter(mem(p, uid())).data.lead == true;
+      allow update: if isLead(p) && okData(request.resource.data) && request.resource.data.owner == resource.data.owner
+        && request.resource.data.rev == resource.data.rev + 1;
+      allow delete: if request.auth != null && resource.data.owner == uid();
+
+      match /lead/invite {
+        allow get, delete: if isLead(p);
+        allow create, update: if (isLead(p) || creating(p)) && request.resource.data.keys().hasOnly(['code']) && request.resource.data.code.matches('^[a-z2-7]{20}$');
+      }
+      match /members/{m} {
+        function okMember(d) {
+          return d.keys().hasOnly(['name', 'role', 'lead', 'code']) && d.name == request.auth.token.name && d.role == get(user(uid())).data.role;
+        }
+        // Your own entry, or everyone's if you run the portfolio
+        allow get: if request.auth != null && (uid() == m || isLead(p));
+        allow list: if isLead(p);
+        // Joining needs a working invite, and never gives editing rights
+        allow create: if request.auth != null && uid() == m && okMember(request.resource.data) && (
+          (request.resource.data.lead == false && get(/databases/$(db)/documents/invites/$(request.resource.data.code)).data.p == p)
+          || (request.resource.data.lead == true && creating(p)));
+        allow update: if (isLead(p) && m != get(pf(p)).data.owner && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lead'])
+            && (request.resource.data.lead == false || (request.resource.data.lead == true && resource.data.role in ['cochair', 'faculty'])))
+          || (request.auth != null && uid() == m && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']) && request.resource.data.role == get(user(uid())).data.role);
+        allow delete: if request.auth != null && ((uid() == m && !existsAfter(pf(p))) || ((uid() == m || isLead(p)) && m != get(pf(p)).data.owner));
+      }
+    }
+
+    match /invites/{c} {
+      allow get: if request.auth != null;
+      allow create: if c.matches('^[a-z2-7]{20}$') && (isLead(request.resource.data.p) || creating(request.resource.data.p))
+        && request.resource.data.keys().hasOnly(['p', 'name']) && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+      allow delete: if isLead(resource.data.p);
+    }
+  }
+}
