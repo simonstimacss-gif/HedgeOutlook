@@ -73,7 +73,7 @@ function score(r, gross) {
   const raw = pts * (few ? .7 : 1);
   return { ...f, size, few, total: Math.round(f.gain !== null && f.gain <= 0 ? Math.min(60, raw) : raw) };
 }
-const label = n => n >= 65 ? 'Strong case' : n >= 45 ? 'Worth a look' : 'Weak case';
+const label = n => n >= 65 ? 'Strong case' : n >= 45 ? 'Moderate case' : 'Weak case';
 const valid = () => rows.filter(r => r.t && num(r.sh) && num(r.p) > 0);
 const ranked = () => { const v = valid(), g = v.reduce((a, r) => a + Math.abs(num(r.sh) * num(r.p)), 0); return v.map(r => ({ r, s: score(r, g) })).sort((a, b) => b.s.total - a.s.total); };
 const expNow = () => exps.find(x => x.label === $('i-exp').value) || exps[0];
@@ -134,14 +134,14 @@ function render() {
   rows.forEach((r, i) => { const e = $('v' + i); if (e) e.textContent = usd(vals[i]); });
   const gross = vals.reduce((a, v) => a + Math.abs(v), 0), beta$ = vals.reduce((a, v, i) => a + v * num(rows[i].b), 0);
   $('total').textContent = `${usd(gross)} invested, moving like ${usd(Math.abs(beta$))} ${beta$ < 0 ? 'short' : 'long'} in SPY`;
-  $('samplenote').textContent = sample ? 'These are sample holdings. Upload or type your own.' : '';
+  $('samplenote').textContent = sample ? 'These are sample holdings. Upload or enter your own.' : '';
   const one = single(), h = holding(), u = underlying(), F = one ? score(h, gross) : null;
   drawPositions();
   for (const id of ['case', 'news']) $(id).hidden = !one;
   const value = one ? Math.abs(num(h.sh) * num(h.p)) : gross, exposure = one ? num(h.sh) * num(h.p) : beta$;
   $('l-with').hidden = one;
   $('undlabel').textContent = u + ' price, $';
-  $('droplabel').textContent = `${one ? u : 'Market'} ${exposure < 0 ? 'rise' : 'drop'} to survive, %`;
+  $('droplabel').textContent = `${one ? u : 'Market'} ${exposure < 0 ? 'rise' : 'decline'} to hedge, %`;
   const inside = one && earningsInside(F);
   $('ivnote').textContent = (ivSet ? 'Volatility is your own number. ' : one ? (known[u] ? `Volatility combines ${u}’s actual movement over the last 3 months without earnings days (${F.vol}%)${inside ? ` and one earnings day of ${F.typical === null ? 'a guessed' : 'its usual'} size (${F.jump.toFixed(1)}%)` : ''}. ` : 'I have no data for this ticker, so volatility is a 40% placeholder. ') : `${u} volatility is estimated from the ${u === 'SPY' ? 'VIX' : 'VXN'}, ${PRICES_ASOF}. `)
     + (ivSet ? '' : 'Replace it with the at-the-money figure from your broker. ')
@@ -153,8 +153,8 @@ function render() {
   const ready = Math.abs(exposure) > 0 && S > 0 && atm > 0 && drop > 0;
   for (const id of ['plan', 'suggest', 'ranking', 'decision', 'outcomes', 'limits']) $(id).hidden = !ready;
   if (!ready) {
-    R = null; $('case').hidden = $('news').hidden = true; $('kind').textContent = 'Nothing to hedge yet'; $('verdict').textContent = 'Add your holdings to start';
-    $('why').textContent = 'Upload a file, or enter each ticker, its shares and what you paid. Volatility, price and the move to survive must all be above zero.';
+    R = null; $('case').hidden = $('news').hidden = true; $('kind').textContent = 'No holdings yet'; $('verdict').textContent = 'Add your holdings to start';
+    $('why').textContent = 'Upload a file, or enter each ticker with its shares and purchase price. Volatility, price and the move to hedge must all be above zero.';
     $('figures').innerHTML = $('warnings').innerHTML = $('chart').innerHTML = $('points').innerHTML = $('chips').innerHTML = $('now').textContent = $('charttitle').textContent = '';
     return save();
   }
@@ -165,28 +165,28 @@ function render() {
   if (isBest) pick = null;
   const who = one ? 'the ' + u + ' position' : 'the portfolio', move = R.side > 0 ? 'falls' : 'rises';
   const opt = o.legs.length > 0;
-  $('kind').textContent = (one ? `${u} scores ${F.total} out of 100, ${{ 'Strong case': 'a strong case', 'Worth a look': 'worth a look', 'Weak case': 'a weak case' }[label(F.total)]}. ` : '') + (calls ? (o.family === 'write' ? 'Writing calls:' : 'Buying calls:') : mode === 'collar' && o.family === 'collar' ? (isBest ? 'Collar, and the best fit:' : 'Collar:') : !isBest ? 'Your pick' : best === R.none ? 'Neither puts nor calls needed' : best === R.trim ? 'Options don’t fit this position. Better:' : best.ok ? (one ? 'Best fit:' : `Best ${R.main} position for ${who}`) : 'Nothing meets every limit. Closest hedge:');
-  $('verdict').textContent = o.family === 'write' ? `Write ${o.n} ${u} ${o.legs[0].k} call${o.n > 1 ? 's' : ''}` : o.family === 'swap' ? `Sell ${one ? `${sold} ${u} shares` : `${Math.round(o.share * 100)}% of every holding`} and buy ${o.n} ${u} ${o.legs[0].k} call${o.n > 1 ? 's' : ''}` : o === R.none ? 'Leave it unhedged' : opt ? `Buy ${o.n} ${u} ${o.legs[0].k} ${o.legs[0].type}${o.n > 1 ? 's' : ''}` + (o.legs[1] ? ` and ${o.family === 'collar' ? 'write' : 'sell'} ${o.n} ${o.legs[1].k} ${o.legs[1].type}${o.n > 1 ? 's' : ''}` : '') : name(o);
+  $('kind').textContent = (one ? `${u} scores ${F.total} out of 100. ` : '') + (calls ? (o.family === 'write' ? 'Covered call' : 'Purchased calls') : mode === 'collar' && o.family === 'collar' ? (isBest ? 'Collar, my suggested hedge' : 'Collar') : !isBest ? 'Your selection' : best === R.none ? 'No option hedge needed' : best === R.trim ? 'Options don’t suit this position' : best.ok ? 'My suggested hedge' : 'No hedge meets every limit. This is the closest');
+  $('verdict').textContent = o.family === 'write' ? `Write ${o.n} ${u} ${o.legs[0].k} call${o.n > 1 ? 's' : ''}` : o.family === 'swap' ? `Sell ${one ? `${sold} ${u} shares` : `${Math.round(o.share * 100)}% of every holding`} and buy ${o.n} ${u} ${o.legs[0].k} call${o.n > 1 ? 's' : ''}` : o === R.none ? 'Leave the position unhedged' : opt ? `Buy ${o.n} ${u} ${o.legs[0].k} ${o.legs[0].type}${o.n > 1 ? 's' : ''}` + (o.legs[1] ? ` and ${o.family === 'collar' ? 'write' : 'sell'} ${o.n} ${o.legs[1].k} ${o.legs[1].type}${o.n > 1 ? 's' : ''}` : '') : name(o);
   const pct = Math.round(drop * 100), unh = -R.none.pl(-R.side * drop);
   const cover = o.n / R.full;
   $('why').textContent = o === R.none ? `If ${one ? u : 'the market'} ${move} ${pct}%, ${who} loses about ${usd(unh)}. ${R.none.ok ? `That is inside your ${usd(C.limit)} limit.` : `That is over your ${usd(C.limit)} limit.`}`
     : o.family === 'write' ? `You collect ${usd(-o.premium)} now. In return, ${one ? `you may have to sell ${sold.toLocaleString('en-US')} shares at $${o.legs[0].k}` : `you pay for any rise in ${u} past $${o.legs[0].k}`} if ${u} is above it on ${e.label}. If ${one ? u : 'the market'} falls ${pct}%, you still lose about ${usd(o.worst)}, against ${usd(unh)} without the calls.`
     : o.family === 'swap' ? `You take ${one ? `${sold} shares` : 'that money'} out of the market and keep the gains past $${o.legs[0].k} through the calls. If ${one ? u : 'the market'} falls ${pct}% by ${e.label}, you lose about ${usd(o.worst)} instead of ${usd(unh)}.`
-    : calls ? `This adds to ${who}. You gain more if ${one ? u : 'the market'} rises past $${o.legs[0].k}. If it falls ${pct}% by ${e.label}, you lose about ${usd(o.worst)} instead of ${usd(unh)}, because the premium goes too.`
-    : opt ? `${who[0].toUpperCase() + who.slice(1)} loses money when ${one ? u : 'the market'} ${move}, so it needs ${R.main}s. If ${one ? u : 'the market'} ${move} ${pct}% by ${e.label}, ${o.worst < unh ? `this keeps the loss to about ${usd(o.worst)} instead of ${usd(unh)}` : `you could lose about ${usd(o.worst)}, against ${usd(unh)} with no hedge, because the premium costs more than it protects`}.`
-    : `This lowers the position until a ${pct}% move stays inside the ${usd(C.limit)} limit. It uses no options.`;
-  const figs = [[o.premium < 0 ? 'Premium received' : 'Premium paid', usd(Math.abs(o.premium))], [o.cost < 0 ? 'Estimated gain on average' : 'Estimated cost on average', usd(Math.abs(o.cost))], ['Worst loss in the test', usd(o.worst)]];
-  if (one && F.gain$ !== null) figs.splice(1, 2, [F.gain$ < 0 ? 'Loss since purchase' : 'Gain since purchase', usd(Math.abs(F.gain$))], [F.gain$ - o.worst < 0 ? 'Overall loss in the test' : 'Gain left in the test', usd(Math.abs(F.gain$ - o.worst))]);
+    : calls ? `This adds to ${who}. You gain more if ${one ? u : 'the market'} rises past $${o.legs[0].k}. If it falls ${pct}% by ${e.label}, you lose about ${usd(o.worst)} instead of ${usd(unh)}, because the premium is lost too.`
+    : opt ? `${who[0].toUpperCase() + who.slice(1)} loses money when ${one ? u : 'the market'} ${move}, so the natural hedge is ${R.main}s. If ${one ? u : 'the market'} ${move} ${pct}% by ${e.label}, ${o.worst < unh ? `this keeps the loss to about ${usd(o.worst)} instead of ${usd(unh)}` : `you could lose about ${usd(o.worst)}, against ${usd(unh)} with no hedge, because the premium costs more than it protects`}.`
+    : `This reduces the position until a ${pct}% move stays within the ${usd(C.limit)} limit, without using options.`;
+  const figs = [[o.premium < 0 ? 'Premium received' : 'Premium paid', usd(Math.abs(o.premium))], [o.cost < 0 ? 'Estimated gain on average' : 'Estimated cost on average', usd(Math.abs(o.cost))], ['Maximum loss tested', usd(o.worst)]];
+  if (one && F.gain$ !== null) figs.splice(1, 2, [F.gain$ < 0 ? 'Loss since purchase' : 'Gain since purchase', usd(Math.abs(F.gain$))], [F.gain$ - o.worst < 0 ? 'Net loss if tested' : 'Gain kept if tested', usd(Math.abs(F.gain$ - o.worst))]);
   $('figures').innerHTML = figs.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   const w = [];
   if (opt) {
     if (!o.meets) w.push(`It misses your ${usd(C.limit)} loss limit by ${usd(o.worst - C.limit)}. Raise the limit, or hedge and sell some holdings too.`);
     if (!o.affordable) w.push(`The premium is over your ${usd(C.budget)} budget.`);
     if (cover > 1.15 && o.family !== 'long') w.push(`One contract covers more than ${who} holds, so this over-hedges. Selling some shares may fit better.`);
-    if (o.family === 'spread') w.push(`Protection stops growing once ${u} passes ${o.legs[1].k}. A bigger move than that hurts ${who} again.`);
-    if (o.family === 'collar') w.push(`The written ${o.legs[1].type}s cap ${R.side > 0 ? 'gains' : 'gains from a fall'} past ${o.legs[1].k}. ${R.side > 0 ? (C.held >= 100 * o.n ? `The ${u} shares held cover them.` : `You don’t hold the ${100 * o.n} ${u} shares needed to cover them, so your broker may treat them as uncovered and ask for margin. That’s why I don’t suggest it here.`) : 'Your broker may ask for margin.' + (o.uncovered ? ' That’s why I don’t suggest it here.' : '')}`);
+    if (o.family === 'spread') w.push(`Protection stops growing once ${u} passes ${o.legs[1].k}. Beyond that, losses resume.`);
+    if (o.family === 'collar') w.push(`The written ${o.legs[1].type}s cap ${R.side > 0 ? 'gains' : 'gains from a fall'} past ${o.legs[1].k}. ${R.side > 0 ? (C.held >= 100 * o.n ? `The ${u} shares held cover them.` : `You don’t hold the ${100 * o.n} ${u} shares needed to cover them, so your broker may treat them as uncovered and ask for margin. For that reason I don’t suggest it here.`) : 'Your broker may ask for margin.' + (o.uncovered ? ' For that reason I don’t suggest it here.' : '')}`);
     if (o.family === 'write') {
-      w.push(`Writing calls isn’t protection. The premium covers only the first ${(-o.premium / Math.abs(exposure) * 100).toFixed(1)}% of a fall in ${who}.`);
+      w.push(`Writing calls is not downside protection. The premium covers only the first ${(-o.premium / Math.abs(exposure) * 100).toFixed(1)}% of a fall in ${who}.`);
       w.push(one ? `The most ${sold.toLocaleString('en-US')} shares can add from here is about ${usd(sold * (o.legs[0].k - S) - o.premium)}, premium included. Anything past $${o.legs[0].k} goes to the buyer.` : `Unless you hold ${sold} ${u} shares, your broker will treat these calls as uncovered and may ask for margin or refuse them.`);
       if (one && num(h.c) > o.legs[0].k - o.premium / sold) w.push(`$${o.legs[0].k} plus the premium is less than the $${num(h.c)} you paid, so being called away would lock in a loss.`);
     }
@@ -194,12 +194,12 @@ function render() {
     if (o.family === 'swap' && one) w.push('Selling shares can trigger tax, and calls don’t pay dividends.');
     const col = isBest && o.family !== 'collar' && R.options.find(x => x.family === 'collar' && x.ok && !x.uncovered);
     if (col) { const now = o.premium - col.premium, avg = col.cost - o.cost; w.push(`I compared collars too. The closest one, ${name(col).replace('Buy', 'buy')}, ${Math.abs(now) < 25 ? 'costs about the same' : `costs ${usd(Math.abs(now))} ${now > 0 ? 'less' : 'more'}`} up front${now > 0 ? ', but' : ' and'} gives up gains past ${col.legs[1].k}. On average that makes it an estimated ${usd(avg)} more expensive.`); }
-    if (o.family !== 'write' && o.family !== 'long' && R.trim.meets && R.trim.share) { const gap = o.cost - R.trim.cost; w.push(`${name(R.trim)} instead would also meet the limit, and is estimated to cost ${Math.abs(gap) < 25 ? 'about the same' : usd(Math.abs(gap)) + (gap > 0 ? ' less' : ' more')}.`); }
+    if (o.family !== 'write' && o.family !== 'long' && R.trim.meets && R.trim.share) { const gap = o.cost - R.trim.cost; w.push(`${name(R.trim).replace('Sell', 'Selling').replace('Close', 'Closing')} would also meet the limit, and is estimated to cost ${Math.abs(gap) < 25 ? 'about the same' : usd(Math.abs(gap)) + (gap > 0 ? ' less' : ' more')}.`); }
   }
   $('warnings').innerHTML = w.map(x => `<li>${esc(x)}</li>`).join('');
   if (one) drawCase(F, o, u, e, unh); drawOutcomes(o, u, e, F);
   drawModes(); drawPlan(o, u); drawGrid(o, e); drawRank(o); drawChart(o, one ? u : 'market', best);
-  const sum = `${o.legs.length ? `${o.premium < 0 ? 'Premium received' : 'Premium'} ${usd(Math.abs(o.premium))}, worst loss ${usd(o.worst)}` : `Worst loss ${usd(o.worst)}`}. ${o.ok ? 'Meets your limits.' : !o.meets ? 'Loses more than your limit.' : 'Over your premium budget.'}`;
+  const sum = `${o.legs.length ? `${o.premium < 0 ? 'Premium received' : 'Premium'} ${usd(Math.abs(o.premium))}, maximum loss ${usd(o.worst)}` : `Maximum loss ${usd(o.worst)}`}. ${o.ok ? 'Within your limits.' : !o.meets ? 'Exceeds your loss limit.' : 'Over your premium budget.'}`;
   $('now').textContent = sum; $('limnow').textContent = `${$('verdict').textContent}. ${sum}`; $('outname').textContent = $('verdict').textContent; drawDecision(o, u, e);
   drawAdvice(sel(), u);
   save();
@@ -208,7 +208,7 @@ const pc = (v, d = 0) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixe
 const when = f => f.days === null ? 'No earnings date' : f.due ? 'Earnings due about now' : `Earnings ${f.own ? '' : 'about '}${dayOf(f.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
 function drawPositions() {
   const list = ranked(), t = $('i-target').value;
-  $('posnote').textContent = (sample ? 'Sample portfolio with made-up purchase prices. Upload or type your own. ' : '') + (list.length ? 'Tap a position to pick a scenario and a hedge case for it.' : '');
+  $('posnote').textContent = (sample ? 'This is a sample portfolio with illustrative purchase prices. Upload your own to replace it. ' : '') + (list.length ? 'Select a position to analyze it.' : '');
   $('pos').innerHTML = list.map(({ r, s }) => `<button type="button" class="${r.t === t ? 'on' : ''}" data-pos="${esc(r.t)}" aria-pressed="${r.t === t}"><b>${esc(r.t)}</b><span class="sc"><i style="width:${s.total}%"></i></span><strong>${s.total}</strong><span class="lab">${label(s.total)}</span>
     <span class="fx"><span>${s.gain === null ? 'Add price paid' : `${s.gain < 0 ? 'Down' : 'Up'} ${Math.abs(s.gain * 100).toFixed(0)}% since purchase`}</span><span>${when(s)}</span><span>${s.typical === null ? 'No earnings history' : `Moves ${s.typical.toFixed(1)}% on earnings`}</span><span>${(s.size * 100).toFixed(0)}% of portfolio${s.few ? ', under 100 shares' : ''}</span></span></button>`).join('')
     + (list.length > 1 ? `<button type="button" class="all${t === '*' ? ' on' : ''}" data-pos="*" aria-pressed="${t === '*'}"><b>Whole portfolio</b><span class="fx"><span>Hedge everything at once with SPY or QQQ options</span></span></button>` : '');
@@ -226,15 +226,15 @@ function callCase(f, o, u, e) {
     if (inside) yes.push('Option prices are higher ahead of earnings, so you are paid more for the same strike.');
     if (ivSet && known[u]) { const mv = volFor(expNow().days), iv = Math.round(C.atm * 100); if (iv - mv >= 2) yes.push(`Options are priced for ${iv}% volatility, and I estimate ${mv}% from how ${u} has moved. You’re paid for more movement than it has been making.`); else no.push(`Options are priced for ${iv}% volatility, ${mv - iv >= 2 ? `less than the ${mv}%` : `about the same as the ${mv}%`} I estimate from how ${u} has moved, so you aren’t paid extra for the risk.`); }
     no.push(`Below $${(C.S + per).toFixed(2)} you lose money from here, just as you would without the calls. Only the first ${(-per / C.S * 100).toFixed(1)}% of a fall is covered.`);
-    if (view === 'bad') no.push('You expect the news to hurt this position. Writing calls barely helps with that. A put or selling some shares does more.');
-    if (view === 'good') no.push(`You expect good news, and that is when you would give up the most past $${K}.`);
+    if (view === 'bad') no.push('You expect negative news, and writing calls offers little protection. A put or a smaller position does more.');
+    if (view === 'good') no.push(`You expect positive news, which is when you would give up the most above $${K}.`);
     if (inside && f.typical !== null) no.push(`${report}. ${u} usually moves ${f.typical.toFixed(1)}% on them, against the ${(-per / C.S * 100).toFixed(1)}% you collect.`);
     const v = Hedge.covered(C, o), tv = num(h.tv);
     if (tv) {
       if (v.sale > tv) yes.push(`If you’re called, you sell for $${v.sale.toFixed(2)} with the premium, ${((v.sale / tv - 1) * 100).toFixed(0)}% above the $${tv.toFixed(2)} you think it’s worth.`);
       else no.push(`Being called would sell your shares for $${v.sale.toFixed(2)} with the premium, under the $${tv.toFixed(2)} you think they’re worth.`);
       if (tv < C.S * 1.1) no.push(`You think it’s worth $${tv.toFixed(2)}, ${tv < C.S ? 'less than' : `only ${((tv / C.S - 1) * 100).toFixed(0)}% above`} today’s price, and there’s about a ${Math.round(v.chance * 100)}% chance this strike gets you out. Be ready to say why you wouldn’t sell some now or write a lower strike.`);
-    } else no.push('You haven’t entered what you think a share is worth, so I can’t say if this strike is a price you’d be happy to sell at.');
+    } else no.push('You haven’t entered a valuation, so I can’t say whether this strike is a price you should be willing to sell at.');
     no.push('The buyer can take the shares early, most often just before a dividend. Selling them can trigger tax.');
   } else {
     const swap = o.family === 'swap', be = K + per;
@@ -242,16 +242,16 @@ function callCase(f, o, u, e) {
       yes.push(`On those ${n} shares, the most you can lose is the ${usd(o.premium)} premium, however far ${u} falls.`);
       if (f.gain > .1) yes.push(`It locks in the ${(f.gain * 100).toFixed(0)}% gain on ${n} shares, about ${usd(n * (C.S - num(h.c)))}.`);
       yes.push(`You still gain if ${u} rises past $${be.toFixed(2)}, and ${usd(n * C.S)} of cash is free until then.`);
-      if (view === 'bad') yes.push('You expect the news to hurt this position, and this gets most of your money out of the way first.');
+      if (view === 'bad') yes.push('You expect negative news, and this takes most of your capital out of the position first.');
     } else {
       yes.push(`The calls can’t lose more than the ${usd(o.premium)} you pay for them.`);
       yes.push(`Past $${be.toFixed(2)} you gain on ${n} extra shares, without paying ${usd(n * C.S)} to buy them.`);
-      if (view === 'good') yes.push('You expect the news to help this position, which is what a bought call needs.');
-      if (view === 'bad') no.push('You expect the news to hurt this position. A bought call is a bet the other way.');
-      no.push('It isn’t a hedge. If the stock falls, you lose on the shares and on the calls.');
+      if (view === 'good') yes.push('You expect positive news, which is what a purchased call needs.');
+      if (view === 'bad') no.push('You expect negative news, and a purchased call is a position in the other direction.');
+      no.push('This is not a hedge. If the stock falls, you lose on the shares and on the calls.');
       if (f.size >= .2) no.push(`${u} is already ${(f.size * 100).toFixed(0)}% of the portfolio, and this adds to it.`);
     }
-    if (view === 'unsure') no.push('You have no clear view on the news yet, and a bought call needs a rise to pay off.');
+    if (view === 'unsure') no.push('You have no clear view on the news yet, and a purchased call needs a rise to pay off.');
     no.push(`${u} has to finish above $${be.toFixed(2)}, a ${((be / C.S - 1) * 100).toFixed(1)}% rise, before the calls make money.`);
     if (inside) no.push(`${report}. The likely move is already in the price, and volatility usually drops right after the report.`);
     if (swap) no.push('Selling the shares can trigger tax, and calls pay no dividends.');
@@ -260,18 +260,18 @@ function callCase(f, o, u, e) {
 }
 function drawCase(f, o, u, e, unh) {
   const yes = [], no = [], h = holding(), long = f.side > 0, bad = long ? 'fell' : 'rose', opt = o.legs.length > 0, inside = earningsInside(f), view = h.view || 'unsure';
-  if (f.gain > .1) yes.push(`There is a gain to protect: ${u} is ${long ? 'up' : 'down'} ${(Math.abs(num(h.p) / num(h.c) - 1) * 100).toFixed(0)}% since purchase, worth ${usd(f.gain$)}.`);
-  else if (f.gain !== null) no.push(f.gain > 0 ? `There is little gain to protect so far, ${usd(f.gain$)}.` : `The position is losing ${usd(-f.gain$)}. A hedge would protect what is left, not a gain. Ask first whether you still want to hold it.`);
+  if (f.gain > .1) yes.push(`There is a meaningful gain to protect: ${u} is ${long ? 'up' : 'down'} ${(Math.abs(num(h.p) / num(h.c) - 1) * 100).toFixed(0)}% since purchase, worth ${usd(f.gain$)}.`);
+  else if (f.gain !== null) no.push(f.gain > 0 ? `There is little gain to protect so far, ${usd(f.gain$)}.` : `The position is losing ${usd(-f.gain$)}. A hedge would protect what is left, not a gain. The first question is whether you still want to hold it.`);
   else no.push('You haven’t entered what you paid, so I can’t tell whether there is a gain to protect.');
   if (f.days !== null && inside) yes.push(`Earnings are expected ${f.due ? 'any day now' : (f.own ? 'on ' : 'around ') + pretty(f.date)}, before this option expires on ${e.label}.`);
   else no.push(f.days === null ? (f.E || known[u] === undefined ? 'No upcoming earnings date is known. Enter it below if you have it.' : 'I have no earnings date for this holding. If it’s a fund, it doesn’t report earnings. If it’s a company, enter the date below.') : `Earnings, around ${pretty(f.date)}, come after this option expires, so it wouldn’t cover them.`);
-  if (f.typical !== null) (f.typical >= 4 ? yes : no).push(f.typical >= 4 ? `It moves a lot on earnings: ${f.typical.toFixed(1)}% on average over the last ${f.moves.length} reports. The worst move against you was ${f.worst.toFixed(1)}%.` : `It usually moves only ${f.typical.toFixed(1)}% on earnings, so there may be little to protect against.`);
-  if (f.moves.length >= 4) { if (f.against * 2 > f.moves.length) yes.push(`The stock ${bad} after ${f.against} of its last ${f.moves.length} reports.`); else no.push(f.against * 2 === f.moves.length ? `The stock ${bad} after ${f.against} of its last ${f.moves.length} reports, no better than a coin flip.` : `The stock ${bad} after only ${f.against} of its last ${f.moves.length} reports.`); }
-  if (view === 'bad') yes.push('You expect the news to hurt this position. Write down why, because this is the part the numbers can’t show.');
-  else no.push(view === 'good' ? 'You expect the news to help this position, so a hedge would work against your own view.' : 'You have no clear view on the news yet. A hedge without one is insurance, and you pay for it either way.');
+  if (f.typical !== null) (f.typical >= 4 ? yes : no).push(f.typical >= 4 ? `Earnings move this stock: ${f.typical.toFixed(1)}% on average over the last ${f.moves.length} reports. The worst move against you was ${f.worst.toFixed(1)}%.` : `It usually moves only ${f.typical.toFixed(1)}% on earnings, so the earnings risk may be modest.`);
+  if (f.moves.length >= 4) { if (f.against * 2 > f.moves.length) yes.push(`The stock ${bad} after ${f.against} of its last ${f.moves.length} reports.`); else no.push(f.against * 2 === f.moves.length ? `The stock ${bad} after ${f.against} of its last ${f.moves.length} reports, which is no pattern at all.` : `The stock ${bad} after only ${f.against} of its last ${f.moves.length} reports.`); }
+  if (view === 'bad') yes.push('You expect negative news. Document your reasoning, because the model can’t supply it.');
+  else no.push(view === 'good' ? 'You expect positive news, so a hedge works against your own view.' : 'You have no clear view on the news yet. Without one, a hedge is insurance that you pay for either way.');
   if (long && f.run >= 20) yes.push(`It is up ${f.run}% in 3 months. In my test, run-ups over 20% were followed by falls of more than 5% after 20% of reports, against 16% otherwise.`);
   if (long && f.trend < -3) yes.push(`It is ${-f.trend}% below its 200-day average, so the trend is already weak.`);
-  if (f.size >= .2) yes.push(`It is ${(f.size * 100).toFixed(0)}% of the portfolio, so one bad report would show in the total.`);
+  if (f.size >= .2) yes.push(`It is ${(f.size * 100).toFixed(0)}% of the portfolio, so one weak report would affect the whole portfolio.`);
   if (opt) {
     const per = o.premium / (100 * o.n), be = o.legs[0].k - f.side * per;
     if (per > 0 && (!o.legs[1] || o.family === 'collar' || f.side * (be - o.legs[1].k) > 0)) no.push(`${u} has to finish ${long ? 'below' : 'above'} $${be.toFixed(2)}, a ${Math.abs((be / C.S - 1) * 100).toFixed(1)}% move, before the hedge makes money.`);
@@ -284,13 +284,13 @@ function drawCase(f, o, u, e, unh) {
       if (long) no.push(`If ${u} is above $${k.k}, your shares can be called away, sometimes early before a dividend. Selling them can trigger tax.`);
     }
     if (inside) no.push('Option sellers know about earnings too. The likely move is already in the price, and volatility usually drops right after the report.');
-    if (R.trim.share && R.trim.meets && o.cost - R.trim.cost >= 25) no.push(`${name(R.trim)} would also meet your loss limit, and costs an estimated ${usd(o.cost - R.trim.cost)} less on average.`);
+    if (R.trim.share && R.trim.meets && o.cost - R.trim.cost >= 25) no.push(`${name(R.trim).replace('Sell', 'Selling').replace('Close', 'Closing')} would also meet your loss limit, and costs an estimated ${usd(o.cost - R.trim.cost)} less on average.`);
   } else if (o.family === 'none' && R.none.ok) no.push(`A ${Math.round(C.drop * 100)}% move would cost ${usd(unh)}, which is already inside your loss limit.`);
   if (f.few) no.push('You hold fewer than 100 shares, so one contract covers more than you own.');
   CASE = onCalls(o) ? callCase(f, o, u, e) : { yes, no };
-  const act = o.family === 'write' ? 'to write calls' : o.family === 'long' ? 'to buy calls' : o.family === 'swap' ? 'to swap shares for calls' : 'to hedge';
-  $('t-for').textContent = 'Reasons ' + act; $('t-against').textContent = 'Reasons not to';
-  $('for').innerHTML = (CASE.yes.length ? CASE.yes : ['Nothing in the numbers argues for a hedge right now.']).map(x => `<li>${esc(x)}</li>`).join(''); $('against').innerHTML = CASE.no.map(x => `<li>${esc(x)}</li>`).join('');
+  const act = o.family === 'write' ? 'writing calls' : o.family === 'long' ? 'buying calls' : o.family === 'swap' ? 'replacing shares with calls' : 'hedging';
+  $('t-for').textContent = 'The case for ' + act; $('t-against').textContent = 'The case against';
+  $('for').innerHTML = (CASE.yes.length ? CASE.yes : ['The numbers don’t support a hedge right now.']).map(x => `<li>${esc(x)}</li>`).join(''); $('against').innerHTML = CASE.no.map(x => `<li>${esc(x)}</li>`).join('');
   // news panel
   $('n-view').value = view; if (document.activeElement !== $('n-date')) $('n-date').value = h.ed || (f.E && f.date) || '';
   $('datenote').textContent = f.own ? 'This is the date you entered.' : f.E ? `My estimate, from last year’s report for the same quarter${f.E.s ? `. The last report came ${f.E.s}` : ''}. In my test, 93% of these estimates were within a week of the real date. Check the company’s investor relations page and enter the confirmed date.` : 'I have no earnings filings for this holding. If it reports earnings, enter the date.';
@@ -304,16 +304,16 @@ function drawCase(f, o, u, e, unh) {
 function drawOutcomes(o, u, e, f) {
   const inside = f && earningsInside(f), left = inside ? Math.max(1, e.days - f.days - 1) : Math.round(e.days / 2), base = f && !ivSet ? f.vol / 100 : inside ? Math.sqrt(Math.max(.05 ** 2, (C.atm ** 2 * e.days / 365 - (1.25 * f.jump / 100) ** 2) / (e.days / 365))) : C.atm, vol = inside ? base : C.atm;
   const d = C.drop, s = R.side, day = inside ? 'the day after earnings' : 'halfway to expiration';
-  const cases = inside ? [[-s * d, 'Your test move'], [-s * f.jump / 100, 'Usual move against you'], [0, 'No change'], [s * f.jump / 100, 'Usual move in your favor']] : [[-s * d, 'Your test move'], [-s * d / 2, 'Half of it'], [0, 'No change'], [s * d / 2, 'Same size, in your favor']];
-  $('outtitle').textContent = `What happens to it ${day}`; $('outprice').textContent = u + ' price';
+  const cases = inside ? [[-s * d, 'Tested move'], [-s * f.jump / 100, 'Typical adverse move'], [0, 'No change'], [s * f.jump / 100, 'Typical favorable move']] : [[-s * d, 'Tested move'], [-s * d / 2, 'Half the tested move'], [0, 'No change'], [s * d / 2, 'Half move in your favor']];
+  $('outtitle').textContent = `Projected outcome ${day}`; $('outprice').textContent = u + ' price';
   $('outnote').textContent = `Black-Scholes values with ${left} days left${inside ? `, after volatility drops from ${Math.round(C.atm * 100)}% to ${Math.round(vol * 100)}% once the report is out` : ''}. The last column holds the same stock price until expiration.`;
   $('out').innerHTML = cases.map(([x, n]) => { const a = Hedge.mark(C, o, x, left, vol), b = Hedge.mark(C, o, x, 0, vol); return `<tr><td><b>${n}</b> (${pc(x * 100 * C.betaU, 1)})</td><td>$${a.price.toFixed(2)}</td><td>${usd(a.stock)}</td><td>${usd(a.hedge)}</td><td><b>${usd(a.net)}</b></td><td>${usd(b.net)}</td></tr>`; }).join('');
   $('outhedge').textContent = onCalls(o) ? 'Calls' + (o.share ? ' and sale' : '') : 'Hedge';
   $('called').hidden = !(f && o.family === 'write');
   if (f && o.family === 'write') {
     const v = Hedge.covered(C, o), h = holding(), sh = Math.abs(num(h.sh)), cost = num(h.c), tot = valid().reduce((a, r) => a + Math.abs(num(r.sh) * num(r.p)), 0), rest = (sh - v.sh) * C.S, g = p => { const t = v.sh * (p - cost) + v.premium; return cost ? `, which leaves you ${t < 0 ? 'down' : 'up'} ${usd(Math.abs(t))} on what you paid` : ''; };
-    $('ifcalled').innerHTML = [`You sell ${v.sh.toLocaleString('en-US')} shares for ${usd(v.sh * v.K)} and keep the ${usd(v.premium)} premium${g(v.K)}.`, `${sh > v.sh ? `${(sh - v.sh).toLocaleString('en-US')} shares are left` : 'You have no shares left'}, so ${u} goes from ${(sh * C.S / tot * 100).toFixed(1)}% to ${(rest / tot * 100).toFixed(1)}% of your portfolio at today’s prices.`, 'You need a plan for the cash.'].map(x => `<li>${esc(x)}</li>`).join('');
-    $('ifnot').innerHTML = [`You keep every share and the ${usd(v.premium)}.`, `If ${u} is still at $${C.S.toFixed(2)}, you’re ahead by ${usd(v.premium)} from here${g(C.S)}.`, `Below $${v.breakeven.toFixed(2)} you’re worse off than today. At ${pc(-C.drop * 100)}, those ${v.sh.toLocaleString('en-US')} shares lose ${usd(v.sh * C.S * C.drop - v.premium)} after the premium.`, 'You can buy the calls back early or roll them to a later date. Decide now what would make you do that.'].map(x => `<li>${esc(x)}</li>`).join('');
+    $('ifcalled').innerHTML = [`You sell ${v.sh.toLocaleString('en-US')} shares for ${usd(v.sh * v.K)} and keep the ${usd(v.premium)} premium${g(v.K)}.`, `${sh > v.sh ? `${(sh - v.sh).toLocaleString('en-US')} shares are left` : 'You have no shares left'}, so ${u} goes from ${(sh * C.S / tot * 100).toFixed(1)}% to ${(rest / tot * 100).toFixed(1)}% of your portfolio at today’s prices.`, 'Have a plan for the proceeds.'].map(x => `<li>${esc(x)}</li>`).join('');
+    $('ifnot').innerHTML = [`You keep every share and the ${usd(v.premium)}.`, `If ${u} is still at $${C.S.toFixed(2)}, you’re ahead by ${usd(v.premium)} from here${g(C.S)}.`, `Below $${v.breakeven.toFixed(2)} you’re worse off than today. At ${pc(-C.drop * 100)}, those ${v.sh.toLocaleString('en-US')} shares lose ${usd(v.sh * C.S * C.drop - v.premium)} after the premium.`, 'You can buy the calls back early or roll them to a later date. Set the conditions for that in advance.'].map(x => `<li>${esc(x)}</li>`).join('');
   }
   if (!o.legs.length) return void ($('greeks').innerHTML = '');
   const g = Hedge.greeks(C, o), l = o.legs[0];
@@ -323,8 +323,8 @@ function drawOutcomes(o, u, e, f) {
 const side$ = v => (v > 0.5 ? '+' : '') + usd(v);
 const viewOf = k => k === '0' ? 'unsure' : (k[0] === 'd') === (R.side > 0) ? 'bad' : 'good';
 function scenarios(u) {
-  const d = C.drop, one = single(), h = mine(), s = [['dd', 'Falls a lot', -d], ['d', 'Slips', -d / 2], ['0', 'Goes nowhere', 0], ['u', 'Climbs a bit', d / 2], ['uu', 'Climbs a lot', d]].map(([k, n, x]) => ({ k, n, x }));
-  if (one && num(h.tv) > 0) s.push({ k: 'tv', n: 'Reaches my value', x: num(h.tv) / C.S - 1 });
+  const d = C.drop, one = single(), h = mine(), s = [['dd', 'Sharp decline', -d], ['d', 'Modest decline', -d / 2], ['0', 'Flat', 0], ['u', 'Modest gain', d / 2], ['uu', 'Strong gain', d]].map(([k, n, x]) => ({ k, n, x }));
+  if (one && num(h.tv) > 0) s.push({ k: 'tv', n: 'Reaches my valuation', x: num(h.tv) / C.S - 1 });
   return s;
 }
 const scenario = () => { const h = mine(), v = single() ? h.view : null, long = R.side > 0; return h.scn || (v === 'bad' ? (long ? 'dd' : 'uu') : v === 'good' ? (long ? 'u' : 'd') : ''); };
@@ -332,18 +332,18 @@ function cases() {
   const f = (list, fam) => list.find(o => o.family === fam && !o.uncovered), w = R.calls.filter(o => o.family === 'write'), picked = sel();
   const at = (fam, label, m, o) => { const x = picked.family === fam ? picked : o; return x && { o: x, label, m }; };
   return [at('none', 'No hedge', 'hedge', R.none), at('buy', `Buy ${R.main}s`, 'hedge', f(R.options, 'buy')), at('spread', `${R.main === 'put' ? 'Put' : 'Call'} spread`, 'hedge', f(R.options, 'spread')), at('collar', 'Collar', 'collar', f(R.options, 'collar')),
-    at('write', 'Write calls', 'write', w.find(o => o.legs[0].k === C.wk) || w[Math.min(2, w.length - 1)]), at('long', 'Buy calls, keep shares', 'long', f(R.calls, 'long')), at('swap', 'Swap shares for calls', 'long', R.calls.find(o => o.family === 'swap')), R.trim.share && at('trim', R.side > 0 ? 'Sell some' : 'Close some', 'hedge', R.trim)].filter(Boolean);
+    at('write', 'Write calls', 'write', w.find(o => o.legs[0].k === C.wk) || w[Math.min(2, w.length - 1)]), at('long', 'Buy calls, keep shares', 'long', f(R.calls, 'long')), at('swap', 'Replace shares with calls', 'long', R.calls.find(o => o.family === 'swap')), R.trim.share && at('trim', R.side > 0 ? 'Trim the position' : 'Reduce the short', 'hedge', R.trim)].filter(Boolean);
 }
 // Bought calls on top of the shares add risk, so they always sit last
 const planState = u => { const S = scenarios(u), k = scenario(), now = S.find(s => s.k === k), list = cases().map(c => ({ ...c, v: S.map(s => c.o.pl(Math.max(-1, s.x))) })); if (now) { const i = S.indexOf(now); list.sort((a, b) => (a.o.family === 'long') - (b.o.family === 'long') || b.v[i] - a.v[i]); } return { S, now, list }; };
 function drawPlan(o, u) {
   const one = single(), { S, now, list } = planState(u), at = s => (C.S * (1 + s.x * C.betaU)).toFixed(2);
-  $('plantitle').textContent = `What do you think happens to ${one ? u : 'the market'}?`;
+  $('plantitle').textContent = `What’s your outlook for ${one ? u : 'the market'}?`;
   $('scn').innerHTML = S.map(s => `<button type="button" data-scn="${s.k}" class="${s === now ? 'on' : ''}" aria-pressed="${s === now}"><b>${s.n}</b><small>${s.x ? pc(s.x * 100, Math.abs(s.x) < .1 ? 1 : 0) + ', ' : ''}$${at(s)}</small></button>`).join('');
   $('l-tv').hidden = !one; if (one && document.activeElement !== $('i-tv')) $('i-tv').value = mine().tv ?? '';
   const i = S.indexOf(now), b = list[0], bad = b && Math.min(...b.v), none = list.find(c => c.o === R.none);
-  $('planread').textContent = !now ? 'Pick the scenario you expect by expiration, and I’ll rank each case for it.' : `If you’re right, ${b.o === R.none ? 'doing nothing beats every hedge here' : `“${b.label}” comes out best here, ${usd(b.v[i] - none.v[i])} better than no hedge`}. If you’re wrong, its worst result in this table is ${side$(bad)}. ${!b.o.ok && !b.o.meets ? 'That breaks your loss limit in the test, so read the row before you choose it.' : 'Check the other columns before you choose.'}`;
-  $('plantable').innerHTML = `<table><thead><tr><th>Case</th>${S.map(s => `<th class="${s === now ? 'hot' : ''}">${s.n}<br>$${at(s)}</th>`).join('')}</tr></thead><tbody>${list.map(c => `<tr class="${c.o === o ? 'sel' : ''}"><td><button type="button" data-case="${esc(c.o.id)}" data-m="${c.m}"><b>${c.label}</b>${c.o.legs.length || c.o.share ? `<small>${esc(name(c.o))}</small>` : ''}<small>${c.o.family === 'long' ? 'Not a hedge, adds risk' : c.o.meets ? c.o.affordable ? 'Inside your limits' : 'Over your premium budget' : 'Breaks your loss limit'}</small></button></td>${c.v.map((v, j) => `<td class="${S[j] === now ? 'hot' : ''}">${side$(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  $('planread').textContent = !now ? 'Choose the scenario you expect by expiration and I’ll rank each strategy for it.' : `${b.o === R.none ? 'In this scenario, staying unhedged beats every hedge here' : `In this scenario, “${b.label}” performs best, ${usd(b.v[i] - none.v[i])} better than no hedge`}. Its weakest result across the table is ${side$(bad)}. ${!b.o.ok && !b.o.meets ? 'It also exceeds your loss limit, so review the full row before choosing it.' : 'Compare the other scenarios before you decide.'}`;
+  $('plantable').innerHTML = `<table><thead><tr><th>Strategy</th>${S.map(s => `<th class="${s === now ? 'hot' : ''}">${s.n}<br>$${at(s)}</th>`).join('')}</tr></thead><tbody>${list.map(c => `<tr class="${c.o === o ? 'sel' : ''}"><td><button type="button" data-case="${esc(c.o.id)}" data-m="${c.m}"><b>${c.label}</b>${c.o.legs.length || c.o.share ? `<small>${esc(name(c.o))}</small>` : ''}<small>${c.o.family === 'long' ? 'Not a hedge, adds exposure' : c.o.meets ? c.o.affordable ? 'Within your limits' : 'Over your premium budget' : 'Exceeds your loss limit'}</small></button></td>${c.v.map((v, j) => `<td class="${S[j] === now ? 'hot' : ''}">${side$(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const hot = $('plantable').querySelector('.hot'); if (hot) $('plantable').scrollLeft = hot.offsetLeft - $('plantable').querySelector('th').offsetWidth - 8; // on a phone, bring the chosen column into view
 }
 // Strikes and expirations side by side, for calls you write
@@ -362,8 +362,8 @@ function drawModes() {
   const why = mode === 'hedge' || callList().length ? '' : R.side < 0 && mode === 'write' ? 'Writing calls isn’t shown for a short position, because both lose when the price rises. Showing the hedge instead.' : R.side > 0 && single() && !R.covered ? `${need} 100 shares behind it, and you hold ${num(h?.sh)}. Showing the best hedge instead.` : R.side > 0 && !R.backed && $('i-allow').value === 'fund' ? `Your rules only allow written calls with shares behind them, and you don’t hold 100 ${underlying()} shares. Pick a single position to write calls on it. Showing the best hedge instead.` : `“${$('i-allow').selectedOptions[0].text}” is on under What the hedge must do, so ${mode === 'collar' ? 'collars' : 'written calls'} are off. Showing the best hedge instead.`;
   $('modenote').textContent = why || (mode === 'long' && R.side < 0 ? 'On a short position, bought calls are the hedge.' : mode === 'collar' && R.side < 0 ? 'On a short position, a collar is the other way round: buy a call and write a put.' : ''); $('modenote').hidden = !$('modenote').textContent;
   const m = why ? 'hedge' : mode;
-  $('ranktitle').textContent = { hedge: 'Other ways to hedge it', collar: 'Collars to compare', write: 'Strikes and dates to compare', long: 'Ways to buy calls' }[m];
-  $('ranknote').textContent = { collar: `${R.side > 0 ? 'Buy a put for the floor and write a call to help pay for it.' : 'Buy a call for the ceiling and write a put to help pay for it.'} Ranked by estimated cost, using the fewest contracts that keep the loss inside your limit.`, hedge: 'Ranked by estimated cost. Each row uses the fewest contracts that keep the loss inside your limit.', write: 'A lower strike pays more now and is more likely to take your shares. A later date pays more too, but ties the shares up for longer.', long: R.side < 0 ? 'Ranked by estimated cost, using the fewest contracts that keep the loss inside your limit.' : 'Bought calls use as many contracts as your premium budget allows, up to one per 100 shares, and at least one.' + (R.covered ? ' The rows that sell shares first use the fewest contracts that keep the loss inside your limit.' : '') }[m] + ' Tap one to load it into the chart, the outcomes and your decision.';
+  $('ranktitle').textContent = { hedge: 'Alternative hedges', collar: 'Collars to compare', write: 'Strikes and dates to compare', long: 'Call strategies to compare' }[m];
+  $('ranknote').textContent = { collar: `${R.side > 0 ? 'Buy a put for the floor and write a call to help pay for it.' : 'Buy a call for the ceiling and write a put to help pay for it.'} Ranked by estimated cost, using the fewest contracts that keep the loss inside your limit.`, hedge: 'Ranked by estimated cost. Each row uses the fewest contracts that keep the loss inside your limit.', write: 'A lower strike pays more now and is more likely to take your shares. A later date pays more too, but ties the shares up for longer.', long: R.side < 0 ? 'Ranked by estimated cost, using the fewest contracts that keep the loss inside your limit.' : 'Bought calls use as many contracts as your premium budget allows, up to one per 100 shares, and at least one.' + (R.covered ? ' The rows that sell shares first use the fewest contracts that keep the loss inside your limit.' : '') }[m] + ' Select one to load it into the chart, outcomes and decision.';
   const w = m === 'write'; $('rankwarn').hidden = $('writein').hidden = !w; $('gridbox').hidden = !w; $('ranktable').hidden = w;
   if (w) { const o = sel(), max = R.backed; for (const [i, v] of [['w-k', o.legs[0].k], ['w-n', o.n]]) if (document.activeElement !== $(i)) $(i).value = v; $('w-n').max = max; $('w-max').textContent = `You can write up to ${max}, one for every 100 shares.${num($('w-n').value) > max ? ` Showing ${max}.` : ''}`; }
 }
@@ -376,7 +376,7 @@ function drawRank(sel) {
 }
 function fillRank(chips, list, sel, best) {
   $('chips').innerHTML = chips.map(o => `<button type="button" class="${o === sel ? 'on' : ''}" data-pick="${esc(o.id)}" aria-pressed="${o === sel}">${o === best ? '<small>Suggested</small>' : ''}${esc(name(o))}</button>`).join('');
-  $('rank').innerHTML = list.map(o => `<tr class="${o === sel ? 'sel' : ''}${o.ok ? '' : ' no'}"><td><button type="button" data-pick="${esc(o.id)}" aria-pressed="${o === sel}">${esc(name(o))}</button></td><td>${o.n || '–'}</td><td>${o.premium < 0 ? usd(-o.premium) + ' in' : usd(o.premium)}</td><td>${o.cost < 0 ? usd(-o.cost) + ' gain' : usd(o.cost)}</td><td>${usd(o.worst)}</td><td>${o.ok ? 'Meets limits' : !o.meets ? 'Loss too big' : 'Over budget'}</td></tr>`).join('');
+  $('rank').innerHTML = list.map(o => `<tr class="${o === sel ? 'sel' : ''}${o.ok ? '' : ' no'}"><td><button type="button" data-pick="${esc(o.id)}" aria-pressed="${o === sel}">${esc(name(o))}</button></td><td>${o.n || '–'}</td><td>${o.premium < 0 ? usd(-o.premium) + ' in' : usd(o.premium)}</td><td>${o.cost < 0 ? usd(-o.cost) + ' gain' : usd(o.cost)}</td><td>${usd(o.worst)}</td><td>${o.ok ? 'Within limits' : !o.meets ? 'Exceeds loss limit' : 'Over budget'}</td></tr>`).join('');
 }
 let redraw = null;
 function drawChart(o, what, best) {
@@ -398,11 +398,11 @@ function drawChart(o, what, best) {
       ${xt.map((x, i) => `<text class="dim" x="${X(x)}" y="${H - 8}" text-anchor="${i === 4 ? 'end' : 'middle'}">${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.round(Math.abs(x) * 100)}%</text>`).join('')}
       <line x1="${L}" x2="${W - 10}" y1="${Y(-C.limit)}" y2="${Y(-C.limit)}" stroke="var(--ink)" stroke-dasharray="5 4"/><text x="${R.side > 0 ? W - 12 : L + 6}" y="${Y(-C.limit) - 6}" text-anchor="${R.side > 0 ? 'end' : 'start'}">Loss limit ${kd(-Math.round(C.limit))}</text>
       <line x1="${lx}" x2="${lx}" y1="12" y2="${H - 34}" stroke="var(--soft)" stroke-width="1"/><text class="dim" x="${lx + off}" y="24" text-anchor="${anc}">Test: ${R.side > 0 ? '−' : '+'}${Math.round(C.drop * 100)}%</text>
-      <path d="${path(un)}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>${bs ? `<path d="${path(bs)}" fill="none" stroke="var(--soft)" stroke-width="2" stroke-dasharray="3 4"/>` : ''}${same ? '' : `<path d="${path(hd)}" fill="none" stroke="var(--brick)" stroke-width="3"/>`}
+      <path d="${path(un)}" fill="none" stroke="var(--alt)" stroke-width="2.5"/>${bs ? `<path d="${path(bs)}" fill="none" stroke="var(--soft)" stroke-width="2" stroke-dasharray="3 4"/>` : ''}${same ? '' : `<path d="${path(hd)}" fill="none" stroke="var(--accent)" stroke-width="3"/>`}
       <g id="cur"></g></svg><div id="tip" hidden></div>`;
     const svg = box.firstElementChild, tip = $('tip'), cur = svg.querySelector('#cur');
     const at = ev => { const px = ev.clientX - svg.getBoundingClientRect().left, x = Math.min(hi, Math.max(lo, lo + (px - L) / (W - L - 10) * (hi - lo))), a = R.none.pl(x), b = o.pl(x);
-      cur.innerHTML = `<line x1="${X(x)}" x2="${X(x)}" y1="12" y2="${H - 34}" stroke="var(--ink)"/><circle cx="${X(x)}" cy="${Y(a)}" r="5" fill="var(--blue)" stroke="var(--panel)" stroke-width="2"/><circle cx="${X(x)}" cy="${Y(b)}" r="5" fill="var(--brick)" stroke="var(--panel)" stroke-width="2"/>`;
+      cur.innerHTML = `<line x1="${X(x)}" x2="${X(x)}" y1="12" y2="${H - 34}" stroke="var(--ink)"/><circle cx="${X(x)}" cy="${Y(a)}" r="5" fill="var(--alt)" stroke="var(--panel)" stroke-width="2"/><circle cx="${X(x)}" cy="${Y(b)}" r="5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/>`;
       tip.hidden = false; tip.style.left = Math.min(W - 170, Math.max(0, X(x) + (X(x) > W / 2 ? -180 : 12))) + 'px'; tip.innerHTML = `Move ${(x * 100).toFixed(1)}%<br>No hedge ${usd(a)}${same ? '' : `<br>${onCalls(o) ? 'With calls' : 'With hedge'} ${usd(b)}`}`; };
     svg.onpointermove = svg.onpointerdown = at; svg.onpointerleave = () => { tip.hidden = true; cur.innerHTML = ''; };
   };
@@ -410,7 +410,7 @@ function drawChart(o, what, best) {
   const pts = R.side > 0 ? [-1.5, -1, -.5, 0, .5] : [-.5, 0, .5, 1, 1.5], sw = c => `<span style="display:inline-block;width:14px;height:4px;background:var(--${c});margin-right:6px;vertical-align:middle"></span>`;
   const f = v => { const p = Math.round(v * 1000) / 10; return (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p) + '%'; }, k = v => (v < -50 ? '−' : '') + '$' + (Math.abs(v) / 1000).toFixed(1) + 'k';
   const line = (l, c, p) => `<tr><td>${sw(c)}${l}</td>${pts.map(x => `<td>${k(p(Math.max(-1, x * C.drop)))}</td>`).join('')}</tr>`;
-  $('points').innerHTML = `<table><thead><tr><th>Move</th>${pts.map(x => `<th>${f(Math.max(-1, x * C.drop))}</th>`).join('')}</tr></thead><tbody>${line('No hedge', 'blue', R.none.pl)}${o === R.none ? '' : line(o === R.trim ? 'After selling' : onCalls(o) ? 'With calls' : 'Hedged', 'brick', o.pl)}${o === best || best === R.none ? '' : line('Suggested', 'soft', best.pl)}</tbody></table>`;
+  $('points').innerHTML = `<table><thead><tr><th>Move</th>${pts.map(x => `<th>${f(Math.max(-1, x * C.drop))}</th>`).join('')}</tr></thead><tbody>${line('No hedge', 'alt', R.none.pl)}${o === R.none ? '' : line(o === R.trim ? 'After selling' : onCalls(o) ? 'With calls' : 'Hedged', 'accent', o.pl)}${o === best || best === R.none ? '' : line('Suggested', 'soft', best.pl)}</tbody></table>`;
 }
 let legSig = '';
 function drawDecision(o, u, e) {
@@ -422,14 +422,14 @@ function drawDecision(o, u, e) {
   } else o.legs.forEach((l, i) => { if (!l.quoted) $('q' + i).placeholder = l.price.toFixed(2); });
 }
 // A copied decision is the student's own note, so it names the site instead of saying "my test"
-const asNote = x => '- ' + x.replaceAll('In my test', 'In the Options hedge desk test').replaceAll('so I can’t tell', 'so the site can’t tell').replaceAll('I have no', 'The site has no').replaceAll('so I can’t say', 'so the site can’t say');
+const asNote = x => '- ' + x.replaceAll('In my test', 'In the Hedge Outlook test').replaceAll('so I can’t tell', 'so the site can’t tell').replaceAll('I have no', 'The site has no').replaceAll('so I can’t say', 'so the site can’t say');
 const memo = () => {
   const s = [`${$('chosen').textContent}`, `Meets limits: ${sel().ok ? 'yes' : 'no'}. Loss limit ${usd(C.limit)}, move tested ${Math.round(C.drop * 100)}%.`,
-    `${sel().premium < 0 ? 'Premium received' : 'Premium paid'} ${usd(Math.abs(sel().premium))}${sel().legs.length ? (sel().legs.every(l => l.quoted) ? ' (broker quotes)' : ' (model prices)') : ''}. Worst loss in the test ${usd(sel().worst)}, unhedged ${usd(R.none.worst)}.`];
+    `${sel().premium < 0 ? 'Premium received' : 'Premium paid'} ${usd(Math.abs(sel().premium))}${sel().legs.length ? (sel().legs.every(l => l.quoted) ? ' (broker quotes)' : ' (model prices)') : ''}. Maximum loss tested ${usd(sel().worst)}, unhedged ${usd(R.none.worst)}.`];
   { const { S, now } = planState(underlying()); if (now) s.push(`Scenario I expect: ${now.n.toLowerCase()}, to $${(C.S * (1 + now.x * C.betaU)).toFixed(2)} by ${expNow().label}. This position then makes or loses ${side$(sel().pl(Math.max(-1, now.x)))}, against ${side$(R.none.pl(Math.max(-1, now.x)))} with no hedge.`); }
   if (sel().family === 'write') { const v = Hedge.covered(C, sel()); s.push(`Breakeven $${v.breakeven.toFixed(2)}. Sale price if called $${v.sale.toFixed(2)} with the premium. Most it can make ${usd(v.max)}. Chance of being called ${Math.round(v.chance * 100)}%.`); }
   if (single()) { const h = holding(), g = valid().reduce((a, r) => a + Math.abs(num(r.sh) * num(r.p)), 0), f = score(h, g); s.splice(1, 0, `Hedge score ${f.total} out of 100 (${label(f.total).toLowerCase()}). ${f.gain === null ? '' : `${f.gain < 0 ? 'Down' : 'Up'} ${Math.abs(f.gain * 100).toFixed(0)}% since purchase. `}${when(f)}.`); s.push('For:', ...CASE.yes.map(asNote), 'Against:', ...CASE.no.map(asNote)); }
-  for (const [id, l] of [['d-why', 'Why'], ['d-news', 'News before expiration'], ['d-exit', 'Close early if']]) if ($(id).value.trim()) s.push(`${l}: ${$(id).value.trim()}`);
+  for (const [id, l] of [['d-why', 'Rationale'], ['d-news', 'Key dates'], ['d-exit', 'Exit conditions']]) if ($(id).value.trim()) s.push(`${l}: ${$(id).value.trim()}`);
   return s.join('\n');
 };
 function drawLog() {
@@ -537,48 +537,48 @@ function advise(o, u) {
   const n = 100 * o.n, per = o.legs.length ? o.premium / n : 0, ks = o.legs.map(l => l.k), move = p => Math.abs((p / C.S - 1) * 100).toFixed(1) + '%', cheap = l => [...l].sort((a, b) => a.cost - b.cost)[0];
   const hedges = R.options.filter(x => !x.uncovered), same = hedges.filter(x => x.family === o.family && x !== o), writes = R.calls.filter(x => x.family === 'write'), hedge = ['buy', 'spread', 'collar', 'trim'].includes(o.family);
   const add = (b, t, go) => T.push({ b, t, go: go && go !== o ? go : null });
-  let head = 'Pick the scenario you expect first', tone = '';
+  let head = 'Set your outlook first', tone = '';
   if (now) {
     const v = o.pl(Math.max(-1, now.x)), base = R.none.pl(Math.max(-1, now.x)), top = list.find(c => c.o.family !== 'long') || list[0], best = top.v[i], gap = best - v, big = Math.max(25, .1 * Math.abs(best - Math.min(...list.map(c => c.v[i]))));
     const fits = o === top.o || gap <= big; tone = fits ? o.ok || onCalls(o) || o === R.none ? 'good' : 'mixed' : v > base + 1 ? 'mixed' : 'poor';
     if (!R.none.ok && o === R.none && tone === 'good') tone = 'mixed';
     if (o.family === 'long' && tone === 'good') tone = 'mixed'; // it adds risk, so it's never a plain yes
-    head = { good: 'This fits the scenario you picked', mixed: 'This partly fits the scenario you picked', poor: 'This doesn’t fit the scenario you picked' }[tone];
-    add(`If it ${now.n.toLowerCase()}`, o === R.none ? `You end at ${side$(v)} with no hedge.${fits ? '' : ` “${top.label}” ends at ${side$(best)}.`}` : `You end at ${side$(v)}, against ${side$(base)} with no hedge.${fits ? '' : ` ${top.o === R.none ? 'Doing nothing' : `“${top.label}”`} does better here, at ${side$(best)}.`}`, fits ? null : top.o);
-  } else add('Your scenario', 'Without one I can only check this option against your limits. Pick what you expect above and I’ll check the fit.');
-  if (hedge && !o.meets) { const g = cheap(same.filter(x => x.ok)) || cheap(hedges.filter(x => x.ok)); add('Loss limit', `In your test move you’d still lose ${usd(o.worst)}, and your limit is ${usd(C.limit)}. ${g ? `${name(g)} keeps it to ${usd(g.worst)}.` : 'Nothing here meets both your limits, so raise one or sell some.'}`, g); }
-  if (hedge && !o.affordable) { const g = cheap(same.filter(x => x.ok)) || cheap(hedges.filter(x => x.ok)); add('Premium', `${usd(o.premium)} is over your ${usd(C.budget)} budget. ${g ? `${name(g)} costs ${usd(Math.max(0, g.premium))} and still meets your loss limit.` : 'Raise the budget or accept a bigger loss.'}`, g); }
+    head = { good: 'This fits your outlook', mixed: 'This partly fits your outlook', poor: 'This doesn’t fit your outlook' }[tone];
+    add(now.n, o === R.none ? `The position ends at ${side$(v)} with no hedge.${fits ? '' : ` “${top.label}” ends at ${side$(best)}.`}` : `You finish at ${side$(v)}, against ${side$(base)} with no hedge.${fits ? '' : ` ${top.o === R.none ? 'Staying unhedged' : `“${top.label}”`} does better, at ${side$(best)}.`}`, fits ? null : top.o);
+  } else add('Outlook', 'Without a scenario I can only check this against your limits. Choose one above and I’ll assess the fit.');
+  if (hedge && !o.meets) { const g = cheap(same.filter(x => x.ok)) || cheap(hedges.filter(x => x.ok)); add('Loss limit', `In the tested move you would still lose ${usd(o.worst)}, and your limit is ${usd(C.limit)}. ${g ? `${name(g)} keeps it to ${usd(g.worst)}.` : 'Nothing here meets both limits, so raise one or trim the position.'}`, g); }
+  if (hedge && !o.affordable) { const g = cheap(same.filter(x => x.ok)) || cheap(hedges.filter(x => x.ok)); add('Premium', `${usd(o.premium)} is over your ${usd(C.budget)} budget. ${g ? `${name(g)} costs ${usd(Math.max(0, g.premium))} and still meets your loss limit.` : 'Raise the budget or accept a larger loss.'}`, g); }
   if (o === R.none) {
-    if (R.none.ok) add('Loss limit', `Your test move would cost ${usd(o.worst)}, inside your ${usd(C.limit)} limit. Holding without a hedge is a fair case.`);
-    else { const g = suggest(); add('Loss limit', `Your test move would cost ${usd(o.worst)}, over your ${usd(C.limit)} limit. I’d look at ${name(g)}.`, g); }
+    if (R.none.ok) add('Loss limit', `The tested move would cost ${usd(o.worst)}, inside your ${usd(C.limit)} limit. Staying unhedged is a reasonable position.`);
+    else { const g = suggest(); add('Loss limit', `The tested move would cost ${usd(o.worst)}, over your ${usd(C.limit)} limit. I would start with ${name(g)}.`, g); }
   }
-  if (o.family === 'trim') add('Before you sell', 'Compare the tax on the sale with what a put costs. Selling needs no expiration date, but you also give up that share of any gain.');
+  if (o.family === 'trim') add('Before you sell', 'Compare the tax on the sale with what a put costs. Selling has no expiration date, but you give up that share of any further gain.');
   if (o.family === 'buy' || o.family === 'spread') {
     const be = ks[0] - R.side * per, need = Math.abs(be / C.S - 1) * 100;
-    if (f && inside && f.typical !== null) add('Strike', need > f.typical ? `It needs a ${need.toFixed(1)}% move to pay for itself, and ${u} usually moves ${f.typical.toFixed(1)}% on earnings. Pitch it as insurance, not as a way to profit.` : `It pays for itself after a ${need.toFixed(1)}% move, and ${u} usually moves ${f.typical.toFixed(1)}% on earnings. Your case then rests on the direction.`);
-    else add('Strike', `${u} has to move ${need.toFixed(1)}% your hedge’s way before it pays for itself.`);
-    if (o.family === 'spread') { const g = cheap(hedges.filter(x => x.family === 'buy')); add('Past the second strike', `Protection stops at $${ks[1]}. If you fear a bigger move than ${move(ks[1])}, buy the ${R.main} on its own. Check that your fund allows spreads too.`, g); }
+    if (f && inside && f.typical !== null) add('Strike', need > f.typical ? `It needs a ${need.toFixed(1)}% move to break even, and ${u} usually moves ${f.typical.toFixed(1)}% on earnings. Present it as insurance, not as a profit opportunity.` : `It breaks even after a ${need.toFixed(1)}% move, and ${u} usually moves ${f.typical.toFixed(1)}% on earnings. The case then depends on direction.`);
+    else add('Strike', `${u} has to move ${need.toFixed(1)}% in the hedge’s favor before it breaks even.`);
+    if (o.family === 'spread') { const g = cheap(hedges.filter(x => x.family === 'buy')); add('Past the second strike', `Protection stops at $${ks[1]}. If you expect a larger move than ${move(ks[1])}, buy the ${R.main} on its own. Confirm that your fund permits spreads.`, g); }
   }
   if (o.family === 'collar') {
-    const cap = ks[1]; if (tv && up && tv > cap) add('Cap', `You think it’s worth $${tv.toFixed(2)}, but this caps you at $${cap}. Write a higher strike, or be ready to say why $${cap} is enough.`, same.filter(x => x.legs[0].k === ks[0] && x.legs[1].k > cap).sort((a, b) => a.legs[1].k - b.legs[1].k)[0]);
-    else add('Cap', `You’re giving up everything past $${cap}, ${move(cap)} away. ${tv && up ? `That’s above the $${tv.toFixed(2)} you think it’s worth, so the cap costs you little.` : 'Say in your pitch why you’d be happy to stop there.'}`);
+    const cap = ks[1]; if (tv && up && tv > cap) add('Cap', `Your valuation is $${tv.toFixed(2)}, but this caps you at $${cap}. Write a higher strike, or be prepared to explain why $${cap} is enough.`, same.filter(x => x.legs[0].k === ks[0] && x.legs[1].k > cap).sort((a, b) => a.legs[1].k - b.legs[1].k)[0]);
+    else add('Cap', `You’re giving up everything past $${cap}, ${move(cap)} away. ${tv && up ? `That is above your $${tv.toFixed(2)} valuation, so the cap costs you little.` : 'Explain in your pitch why that is an acceptable exit.'}`);
   }
   if (o.family === 'write') {
     const v = Hedge.covered(C, o), hi = writes.filter(x => x.legs[0].k > ks[0]).sort((a, b) => a.legs[0].k - b.legs[0].k)[0];
-    if (tv && v.sale < tv) add('Strike', `Being called sells your shares for $${v.sale.toFixed(2)} with the premium, under the $${tv.toFixed(2)} you think they’re worth. ${hi ? 'I’d go higher.' : 'Try a higher strike below.'}`, hi);
-    else if (v.chance > .4) add('Strike', `There’s about a ${Math.round(v.chance * 100)}% chance you lose the shares. ${tv ? 'You’d be selling above your value, so only do this if you’re ready to sell.' : 'If you’d rather keep them, write a higher strike.'}`, tv ? null : hi);
-    else add('Strike', `There’s about a ${Math.round(v.chance * 100)}% chance you’re called, and you keep ${usd(v.premium)} either way.${tv ? '' : ' Enter what you think a share is worth, so you can defend this strike.'}`);
-    if (viewOf(now?.k || '0') === 'bad') { const g = suggest(), x = Math.max(-1, now.x), more = g.legs.length && g.pl(x) > o.pl(x) + 1; add('Falling price', `The premium only covers the first ${(v.cushion * 100).toFixed(1)}% of a fall. ${more ? `${name(g)} does better if you’re right.` : 'It holds up in your scenario, but it has no floor if the fall is bigger.'}`, more ? g : null); }
+    if (tv && v.sale < tv) add('Strike', `Being called sells your shares for $${v.sale.toFixed(2)} with the premium, under the $${tv.toFixed(2)} you think they’re worth. ${hi ? 'I would write a higher strike.' : 'Try a higher strike below.'}`, hi);
+    else if (v.chance > .4) add('Strike', `There’s about a ${Math.round(v.chance * 100)}% chance the shares are called. ${tv ? 'You would be selling above your valuation, so choose this only if you’re prepared to sell.' : 'If you would rather keep them, write a higher strike.'}`, tv ? null : hi);
+    else add('Strike', `There’s about a ${Math.round(v.chance * 100)}% chance you’re called, and you keep ${usd(v.premium)} either way.${tv ? '' : ' Enter your valuation so you can defend this strike.'}`);
+    if (viewOf(now?.k || '0') === 'bad') { const g = suggest(), x = Math.max(-1, now.x), more = g.legs.length && g.pl(x) > o.pl(x) + 1; add('Downside', `The premium only covers the first ${(v.cushion * 100).toFixed(1)}% of a decline. ${more ? `${name(g)} does better if you’re right.` : 'It holds up in your scenario, but it offers no floor in a larger decline.'}`, more ? g : null); }
   }
-  if (onCalls(o) && o.family !== 'write') { const be = ks[0] + per; add('What it needs', `${u} has to finish above $${be.toFixed(2)}, a ${move(be)} rise.${tv ? tv > be ? ` You think it’s worth $${tv.toFixed(2)}, so your value supports that.` : ` You think it’s worth $${tv.toFixed(2)}, which isn’t enough.` : ''}`); if (o.family === 'long') add('Risk', `This isn’t a hedge. You could lose the whole ${usd(o.premium)} on top of any loss on the shares.`, suggest().legs.length ? suggest() : null); }
-  if (o.legs.length && f && f.date && !inside && !f.due) add('Expiration', `Earnings are ${f.own ? 'on' : 'around'} ${pretty(f.date)}, after this expires. ${o.family === 'write' ? 'That keeps the report out of the trade, which suits writing calls.' : 'If the report is your reason, pick a later expiration under Limits.'}`);
-  else if (o.legs.length && inside && o.family === 'write') add('Earnings', `The report comes before expiration. You’re paid more for that, but a jump past $${ks[0]} is no longer yours.`);
+  if (onCalls(o) && o.family !== 'write') { const be = ks[0] + per; add('What it needs', `${u} has to finish above $${be.toFixed(2)}, a ${move(be)} rise.${tv ? tv > be ? ` Your $${tv.toFixed(2)} valuation supports that.` : ` Your $${tv.toFixed(2)} valuation falls short of it.` : ''}`); if (o.family === 'long') add('Risk', `This is not a hedge. You could lose the whole ${usd(o.premium)} on top of any loss on the shares.`, suggest().legs.length ? suggest() : null); }
+  if (o.legs.length && f && f.date && !inside && !f.due) add('Expiration', `Earnings are ${f.own ? 'on' : 'around'} ${pretty(f.date)}, after this expires. ${o.family === 'write' ? 'That keeps the report out of the trade, which suits writing calls.' : 'If the report is your reason to hedge, choose a later expiration under Assumptions and limits.'}`);
+  else if (o.legs.length && inside && o.family === 'write') add('Earnings', `The report comes before expiration. That raises the premium, but you give up any jump past $${ks[0]}.`);
   if (o.legs.length && one && o.family !== 'long') { const left = Math.abs(num(holding().sh)) - n; if (left >= 1) add('Size', `This covers ${n.toLocaleString('en-US')} shares and leaves ${Math.round(left).toLocaleString('en-US')} ${o.family === 'write' ? 'with their full upside' : 'unhedged'}.`); }
-  if (o.legs.length === 1 && o.premium > 0 && o.affordable && o.family !== 'long') add('Price to pay', `I’m using $${per.toFixed(2)} a share. Past $${(C.budget / n).toFixed(2)} it breaks your premium budget, so set your limit order under that.`);
+  if (o.legs.length === 1 && o.premium > 0 && o.affordable && o.family !== 'long') add('Price to pay', `The model price is $${per.toFixed(2)} a share. Above $${(C.budget / n).toFixed(2)} it exceeds your premium budget, so keep any limit order below that.`);
   return { head, tone, T: T.slice(0, 5) };
 }
 function drawAdvice(o, u) {
-  const { head, tone, T } = advise(o, u); $('sg-title').textContent = `My suggestion on ${o === R.none ? 'no hedge' : name(o)}`; $('sg-head').textContent = head + '.'; $('sg-head').className = tone;
+  const { head, tone, T } = advise(o, u); $('sg-title').textContent = `My view: ${o === R.none ? 'no hedge' : name(o).replace('Buy', 'buy').replace('Write', 'write').replace(/^(Sell|Close)/, x => x.toLowerCase())}`; $('sg-head').textContent = head + '.'; $('sg-head').className = tone;
   $('sg-list').innerHTML = T.map(x => `<li><b>${esc(x.b)}</b><span>${esc(x.t)}</span>${x.go ? `<button type="button" data-go="${esc(x.go.id)}" data-m="${famOf(x.go)}">Show ${esc(name(x.go))}</button>` : ''}</li>`).join('');
 }
 $('sg-list').addEventListener('click', ev => { const b = ev.target.closest('[data-go]'); if (!b) return; mode = b.dataset.m; pick = b.dataset.go; render(); showChip(); jump('answer'); });
@@ -638,24 +638,24 @@ function closeShared(back) {
 const twice = (key, f) => { if (sure === key) { sure = ''; drawGroup(); drawPeople(); return f(); } sure = key; drawGroup(); drawPeople(); setTimeout(() => { if (sure === key) { sure = ''; drawGroup(); drawPeople(); } }, 5000); };
 function drawPeople() {
   show('g-people', !!group?.lead); if (!group?.lead) return;
-  $('g-list').innerHTML = people.map(p => { const own = p.id === live?.owner; return `<li><span><b>${esc(p.name)}</b> ${ROLES[p.role] || ''}${own ? ', created this' : ''}</span>${own || p.id === me.uid ? '' : `<span class="buttons">${leads(p.role) || p.lead ? `<button type="button" data-lead="${esc(p.id)}">${p.lead ? 'Stop editing' : 'Let them edit'}</button>` : ''}<button type="button" data-kick="${esc(p.id)}">${sure === 'k' + p.id ? 'Tap again to remove' : 'Remove'}</button></span>`}</li>`; }).join('');
+  $('g-list').innerHTML = people.map(p => { const own = p.id === live?.owner; return `<li><span><b>${esc(p.name)}</b> ${ROLES[p.role] || ''}${own ? ', created this' : ''}</span>${own || p.id === me.uid ? '' : `<span class="buttons">${leads(p.role) || p.lead ? `<button type="button" data-lead="${esc(p.id)}">${p.lead ? 'Stop editing' : 'Let them edit'}</button>` : ''}<button type="button" data-kick="${esc(p.id)}">${sure === 'k' + p.id ? 'Click again to remove' : 'Remove'}</button></span>`}</li>`; }).join('');
 }
 function drawGroup() {
   const got = group?.rev > 0, newer = got && live && live.rev > group.rev, lead = !!(prof && group?.lead), own = !!(me && live?.owner === me.uid);
-  show('groupbar', got); if (got) $('groupbar').textContent = `${group.name}, shared portfolio. Updated ${stamp(group.at)}.${newer ? ' A newer version is ready under Your portfolio.' : group.edited ? ' You’ve changed the holdings in your copy.' : ''}`;
+  show('groupbar', got); if (got) $('groupbar').textContent = `${group.name}, shared portfolio. Updated ${stamp(group.at)}.${newer ? ' A newer version is ready under Portfolio.' : group.edited ? ' You’ve changed the holdings in your copy.' : ''}`;
   $('b-acct').textContent = prof ? 'My account' : me ? 'Finish sign-up' : 'Sign up with Google'; $('b-acct').disabled = !fb;
   show('g-signin', !prof); show('g-out', !!prof && !group); show('g-in', !!group && !!prof); show('g-new', !!prof && leads(prof.role)); show('g-notlead', !!prof && !leads(prof.role));
   const others = mineList.filter(p => p.id !== group?.id); show('g-mine', !!prof && others.length > 0);
   $('g-minelist').innerHTML = others.map(p => `<button type="button" data-open="${esc(p.id)}">${esc(p.name)}</button>`).join('');
   if (!group) return;
   $('g-name').textContent = got ? group.name : 'Loading the shared portfolio…';
-  $('g-state').textContent = !got ? '' : newer ? `The holdings were updated ${stamp(live.at)}. Loading them replaces the changes you made here.` : lead ? (group.edited ? 'You’ve changed the holdings. Your members see the old ones until you update.' : 'Your members see these holdings.') : group.edited ? 'You’ve changed the holdings in your copy only. Nobody else sees that.' : 'Your co-chairs or faculty manage these holdings. They can see your name and role, but not your scenarios, picks, questions or saved decisions.';
+  $('g-state').textContent = !got ? '' : newer ? `The holdings were updated ${stamp(live.at)}. Loading them replaces the changes you made here.` : lead ? (group.edited ? 'You’ve changed the holdings. Your members see the old ones until you update.' : 'Your members see these holdings.') : group.edited ? 'You’ve changed the holdings in your copy only. Nobody else sees that.' : 'Your co-chairs or faculty manage these holdings. They can see your name and role, but not your analysis or saved decisions.';
   show('g-invite', lead && !!code); $('g-link').value = code ? inviteLink() : '';
   show('g-push', lead && got); $('g-push').disabled = busy || !group.edited;
   show('g-load', !!(got && live && (newer || group.edited))); $('g-load').textContent = newer ? 'Load the update' : 'Undo my changes';
-  show('g-stop', own); $('g-stop').textContent = sure === 'stop' ? 'Tap again to stop sharing for everyone' : 'Stop sharing';
-  show('g-leave', !own); $('g-leave').textContent = sure === 'leave' ? 'Tap again to leave' : 'Leave this portfolio';
-  $('g-reset').textContent = sure === 'reset' ? 'Tap again: the old link stops working' : 'Make a new link'; drawPeople();
+  show('g-stop', own); $('g-stop').textContent = sure === 'stop' ? 'Click again to stop sharing for everyone' : 'Stop sharing';
+  show('g-leave', !own); $('g-leave').textContent = sure === 'leave' ? 'Click again to leave' : 'Leave this portfolio';
+  $('g-reset').textContent = sure === 'reset' ? 'Click again: the old link stops working' : 'Make a new link'; drawPeople();
 }
 async function saving(f) {
   if (busy) return; busy = true; gsay('Saving…'); drawGroup();
@@ -741,7 +741,7 @@ $('d-role2').onchange = async () => {
 };
 $('d-out').onclick = async () => { hush(); await fb.signOut(); };
 $('d-del').onclick = async ev => {
-  const b = ev.target; if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to delete my account'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Delete my account'; }, 5000); return; }
+  const b = ev.target; if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Click again to delete my account'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Delete my account'; }, 5000); return; }
   $('d-said').textContent = 'Deleting…';
   try {
     for (const x of mineList) if ((await fb.getDoc(D('portfolios', x.id)).catch(() => null))?.data()?.owner === me.uid) { $('d-said').textContent = `You created ${x.name}. Open it and choose Stop sharing first.`; return; }
@@ -776,6 +776,7 @@ const start = hot => {
   if (!ok) { drawRows(); drawTargets(); openTop(); }
   drawLog(); drawGroup(); render(); fromHash();
 };
+document.querySelector('a[href="#calls"]')?.addEventListener('click', () => { $('calls').closest('details').open = true; });
 const ro = new ResizeObserver(() => redraw && R && redraw()); ro.observe($('chart'));
 start(null);
 window.claude?.hot?.snapshot?.(() => state());

@@ -1,4 +1,4 @@
-# HedgeOutlook
+# Hedge Outlook
 
 A site that helps students pick an options hedge for a stock position. It ranks a portfolio by hedging opportunity, compares put, collar and covered call cases by scenario, and gives a suggestion for each option.
 

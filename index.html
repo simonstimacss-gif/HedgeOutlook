@@ -1,44 +1,45 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>HedgeOutlook</title>
-<meta name="description" content="Upload a portfolio, see which positions to hedge first, and compare put, collar and covered call cases by scenario.">
+<title>Hedge Outlook</title>
+<meta name="description" content="Rank a portfolio by hedging priority, then compare puts, collars and covered calls by scenario.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head><body>
-<header class="band top">
-  <div class="headrow"><h1>HedgeOutlook</h1><button id="b-acct" type="button" disabled>Sign up with Google</button></div>
-  <nav class="scroll"><a href="#positions">Positions</a><a href="#plan">Scenario</a><a href="#answer">Hedge</a><a href="#suggest">Suggestion</a><a href="#ranking">Options</a><a href="#outcomes">Outcomes</a><a href="#fund">Holdings</a><a href="#decision">Decision</a><a href="#evidence">Evidence</a></nav>
+<header class="band dark mast">
+  <div class="mastrow"><h1>Hedge Outlook</h1><button id="b-acct" type="button" disabled>Sign up with Google</button></div>
+  <p id="intro">I built Hedge Outlook to help student portfolio managers decide when a position is worth hedging, and how to do it. It ranks your holdings, prices the options, and shows what each choice protects and what it costs.</p>
+  <div class="buttons"><label class="file"><input type="file" id="u-file2" accept=".csv,.tsv,.txt,.xlsx,.xls"><span>Upload portfolio</span></label><a class="btn" href="#fund">Edit holdings</a></div>
 </header>
+<nav class="band scroll" aria-label="Sections"><a href="#positions">Priorities</a><a href="#plan">Outlook</a><a href="#answer">Hedge</a><a href="#suggest">My view</a><a href="#ranking">Alternatives</a><a href="#limits">Assumptions</a><a href="#outcomes">Outcomes</a><a href="#news">News</a><a href="#decision">Decision</a><a href="#fund">Portfolio</a><a href="#evidence">Research</a></nav>
 
 <main>
 <section class="band" id="positions">
-  <p id="intro">I built this for students pitching a hedge. Most start with a stock that has made a decent move since you bought it and has news coming, mainly earnings, that could hurt it. Upload your portfolio and I’ll show you which positions fit that. Then pick the scenario you expect, compare the hedge cases for it, and read my suggestion on each option you try.</p>
-  <div class="headrow"><h2>Which position to hedge first</h2>
-    <div class="buttons"><label class="file"><input type="file" id="u-file2" accept=".csv,.tsv,.txt,.xlsx,.xls"><span>Upload portfolio</span></label><a class="btn" href="#fund">Edit holdings</a></div></div>
+  <h2>Hedging priorities</h2>
+  <p>The strongest hedge cases usually combine a solid gain since purchase with an upcoming event, most often earnings, that could reverse it. I score each position on that basis.</p>
   <p id="groupbar" hidden></p>
   <p id="posnote" class="note"></p>
   <div id="pos"></div>
   <details><summary>How the score works</summary>
-    <p>Points out of 100. The weights are my judgment, not something I tested, so treat the score as a place to start.</p>
+    <p>The score runs from 0 to 100. The weights are my own judgment and I haven’t tested them against returns, so use the score to decide where to look first.</p>
     <ul>
       <li>Earnings timing, up to 25: full points when the report is 3 to 45 days away.</li>
       <li>Gain since purchase, up to 25: full points at a 40% gain.</li>
-      <li>Your view of the news, up to 20: full points if you expect it to hurt the position.</li>
+      <li>Your view of the news, up to 20: full points if you expect it to be negative.</li>
       <li>Usual earnings move, up to 20: full points when the stock moves 8% or more on average.</li>
       <li>Position size, up to 10: full points at 20% of the portfolio.</li>
     </ul>
-    <p>With under 100 shares the score is cut by 30%, because one option contract covers 100 shares. A position with no gain is capped at 60.</p></details>
+    <p>Positions under 100 shares lose 30% of their score, because one option contract covers 100 shares. A position with no gain is capped at 60.</p></details>
 </section>
 
 <section class="band dark" id="plan">
   <h2 id="plantitle"></h2>
   <div id="scn" role="group" aria-label="Scenarios"></div>
-  <label id="l-tv">What you think a share is worth, $ <input id="i-tv" type="number" inputmode="decimal" min="0" step="0.01" placeholder="From your valuation"></label>
+  <label id="l-tv">Your valuation per share, $ <input id="i-tv" type="number" inputmode="decimal" min="0" step="0.01" placeholder="From your valuation"></label>
   <p id="planread" aria-live="polite"></p>
   <div id="plantable" class="wide"></div>
-  <p class="note">Gain or loss on the position and its options from today to expiration, before dividends and tax. Tap a case to open it.</p>
+  <p class="note">Gain or loss on the position and its options from today to expiration, before dividends and tax. Select a case to see it in detail.</p>
 </section>
 
 <section class="band hero white" id="answer">
@@ -64,53 +65,53 @@
   <h2 id="sg-title"></h2>
   <p id="sg-head" aria-live="polite"></p>
   <ul id="sg-list"></ul>
-  <p class="note">Worked out from this page’s numbers and what you’ve entered. It changes with every option you pick.</p>
+  <p class="note">Based on the pricing on this page and the assumptions you’ve entered. It updates with every option you select.</p>
 </section>
 
 <section class="band" id="ranking">
   <h2 id="ranktitle"></h2>
   <p id="ranknote"></p>
-  <p class="note" id="rankwarn">The premium isn’t free money. Over 2006 to 2025, an index that wrote S&amp;P 500 calls every month still <a href="#calls">fell behind the S&amp;P 500</a>.</p>
-  <div id="gridbox" class="wide" hidden><table class="rank"><thead><tr><th>Strike</th><th>Premium</th><th>Fall it covers</th><th>Breakeven</th><th>Sale price with premium</th><th>Most it can make</th><th>Chance of being called</th></tr></thead><tbody id="grid"></tbody></table>
-    <p class="note">Premiums are after an estimated 3% bid-ask cost and $0.65 a contract. Check that your broker lists these strikes and dates, then enter its price under Your decision.</p></div>
-  <table id="ranktable" class="stack rank"><thead><tr><th>Position</th><th>Contracts</th><th>Premium</th><th>Estimated cost</th><th>Worst loss</th><th>Result</th></tr></thead><tbody id="rank"></tbody></table>
-  <details><summary>How “best” is worked out</summary>
+  <p class="note" id="rankwarn">Premium income has a cost. From 2006 to 2025, an index that wrote S&amp;P 500 calls every month <a href="#calls">trailed the S&amp;P 500</a>.</p>
+  <div id="gridbox" class="wide" hidden><table class="rank"><thead><tr><th>Strike</th><th>Premium</th><th>Decline covered</th><th>Breakeven</th><th>Sale price with premium</th><th>Maximum gain</th><th>Probability of assignment</th></tr></thead><tbody id="grid"></tbody></table>
+    <p class="note">Premiums are after an estimated 3% bid-ask cost and $0.65 a contract. Confirm that your broker lists these strikes and dates, then enter its price under Your decision.</p></div>
+  <table id="ranktable" class="stack rank"><thead><tr><th>Position</th><th>Contracts</th><th>Premium</th><th>Estimated cost</th><th>Maximum loss</th><th>Result</th></tr></thead><tbody id="rank"></tbody></table>
+  <details><summary>How I rank the hedges</summary>
     <ol>
-      <li>Find what hurts you. Shares you own lose when the stock falls, so they need puts. A short position loses when it rises, so it needs calls. For the whole portfolio, each value is multiplied by its beta and added up.</li>
+      <li>Identify the exposure. Shares you own lose value when the stock falls, so they call for puts. A short position loses when it rises, so it calls for calls. For the whole portfolio, each value is multiplied by its beta and added up.</li>
       <li>Price each strike with Black-Scholes, using the implied volatility above and a higher volatility for lower strikes. Add 3% of each option's price for the bid-ask spread and $0.65 a contract.</li>
-      <li>Work out the loss at expiration for every market move from zero to your chosen drop. Keep hedges that stay inside your loss limit and premium budget.</li>
-      <li>Rank by estimated cost: the premium minus what the options would pay back on average, if the market grows 8% a year and moves 90% as much as implied volatility suggests. Those two numbers are assumptions.</li>
+      <li>Calculate the loss at expiration for every move from zero to the decline you chose, and keep the hedges that stay within your loss limit and premium budget.</li>
+      <li>Rank by estimated cost: the premium minus what the options would pay back on average, if the market grows 8% a year and moves 90% as much as implied volatility suggests. Both of those figures are assumptions.</li>
     </ol>
-    <p>Collars compete with puts for the suggestion, and with put spreads if you allow them. Spreads start switched off because not every student fund allows them. A collar tends to win when the premium budget is tight, because the written call helps pay for the put. For the whole portfolio, I only suggest one if you hold enough SPY or QQQ shares to cover it. Check your fund’s policy and set “Options you may use” to match it.</p>
-    <p>Writing calls and buying calls on their own are never suggested as the best hedge. A written call only softens a fall, and a bought call adds to shares you already own. They’re there so you can compare them.</p>
-    <p>A whole-portfolio hedge assumes holdings move with the market exactly as their betas say. They won't, so it can still lose more than the limit.</p></details>
+    <p>Collars compete with puts for the suggestion, and with put spreads if you allow them. Spreads are off by default because not every student fund permits them. A collar tends to win when the premium budget is tight, because the written call helps pay for the put. For the whole portfolio, I only suggest one if you hold enough SPY or QQQ shares to cover it. Check your fund’s policy and set “Permitted options” to match it.</p>
+    <p>I never suggest writing or buying calls on their own as the best hedge. A written call only cushions a decline, and a purchased call adds to your exposure. I include both so you can compare them.</p>
+    <p>A whole-portfolio hedge assumes your holdings move with the market exactly as their betas suggest. In practice they won’t, so losses can still exceed the limit.</p></details>
 </section>
 
 <section class="band white" id="limits">
-  <h2>What the hedge must do</h2>
+  <h2>Assumptions and limits</h2>
   <div class="grid">
     <label>Hedge <select id="i-target"></select></label>
     <label id="l-with">Using options on <select id="i-with"><option>SPY</option><option>QQQ</option></select></label>
     <label>Expiration <select id="i-exp"></select></label>
-    <label>Most you accept losing, % <input id="i-limit" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="7"></label>
-    <label><span id="droplabel">Market drop to survive, %</span> <input id="i-drop" type="number" inputmode="decimal" min="1" max="90" step="1"></label>
-    <label>Most to spend on premium, % <input id="i-budget" type="number" inputmode="decimal" min="0" max="100" step="0.25" value="2"></label>
-    <label>Options you may use <select id="i-allow"><option value="buy">Bought options only</option><option value="fund" selected>Bought options, covered calls and collars</option><option value="spread">Bought options, written calls and spreads</option><option value="collar">Everything</option></select></label>
+    <label>Maximum loss, % <input id="i-limit" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="7"></label>
+    <label><span id="droplabel">Market decline to hedge, %</span> <input id="i-drop" type="number" inputmode="decimal" min="1" max="90" step="1"></label>
+    <label>Premium budget, % <input id="i-budget" type="number" inputmode="decimal" min="0" max="100" step="0.25" value="2"></label>
+    <label>Permitted options <select id="i-allow"><option value="buy">Bought options only</option><option value="fund" selected>Bought options, covered calls and collars</option><option value="spread">Bought options, written calls and spreads</option><option value="collar">Everything</option></select></label>
     <label><span id="undlabel">Price</span> <input id="i-s" type="number" inputmode="decimal" min="0" step="0.01"></label>
     <label>At-the-money implied volatility, % <input id="i-iv" type="number" inputmode="decimal" min="1" max="300" step="0.5"></label>
     <label>Dividend yield, % <input id="i-q" type="number" inputmode="decimal" min="0" max="30" step="0.05"></label>
-    <label>Volatility by strike <select id="i-skew"><option value="skew">Higher for lower strikes, like the market</option><option value="flat">Same for all, like a class workbook</option></select></label>
+    <label>Volatility skew <select id="i-skew"><option value="skew">Market skew, higher for lower strikes</option><option value="flat">Flat, as in a class workbook</option></select></label>
     <label>Interest rate, % <input id="i-r" type="number" inputmode="decimal" min="0" max="20" step="0.05" value="4.3"></label>
   </div>
   <p id="limnow" aria-live="polite"></p>
   <p class="note" id="ivnote"></p>
-  <p class="note">For one position, the loss limit and premium start scaled to how much the stock moves. Change them to fit your own rules.</p>
+  <p class="note">For a single position, the default loss limit and premium budget scale with the stock’s volatility. Adjust them to match your fund’s rules.</p>
 </section>
 
 <section class="band" id="case">
   <div class="cols">
-    <div><h2 id="t-for">Reasons to hedge</h2><ul id="for" class="reasons"></ul></div>
-    <div><h2 id="t-against">Reasons not to</h2><ul id="against" class="reasons"></ul></div>
+    <div><h2 id="t-for">The case for hedging</h2><ul id="for" class="reasons"></ul></div>
+    <div><h2 id="t-against">The case against</h2><ul id="against" class="reasons"></ul></div>
   </div>
 </section>
 
@@ -119,17 +120,17 @@
   <h2 id="outtitle"></h2>
   <p id="outname"></p>
   <p id="outnote"></p>
-  <table class="stack out"><thead><tr><th>Move</th><th id="outprice">Stock price</th><th>Position</th><th id="outhedge">Hedge</th><th>Together</th><th>Together at expiration</th></tr></thead><tbody id="out"></tbody></table>
-  <div id="called" class="cols" hidden><div><h3>If the shares are called away</h3><ul id="ifcalled" class="reasons"></ul></div><div><h3>If they aren’t</h3><ul id="ifnot" class="reasons"></ul></div></div>
+  <table class="stack out"><thead><tr><th>Move</th><th id="outprice">Stock price</th><th>Position</th><th id="outhedge">Hedge</th><th>Combined</th><th>Combined at expiration</th></tr></thead><tbody id="out"></tbody></table>
+  <div id="called" class="cols" hidden><div><h3>If the shares are called</h3><ul id="ifcalled" class="reasons"></ul></div><div><h3>If they are not</h3><ul id="ifnot" class="reasons"></ul></div></div>
   <dl id="greeks"></dl>
 </section>
 
 <section class="band" id="news">
-  <h2>News to watch</h2>
+  <h2>News and earnings</h2>
   <div class="cols">
     <div>
       <div class="form" id="newsform">
-        <label>What do you expect the news to do to this position? <select id="n-view"><option value="bad">Hurt it</option><option value="unsure">Not sure</option><option value="good">Help it</option></select></label>
+        <label>Your view of the news for this position <select id="n-view"><option value="bad">Negative</option><option value="unsure">Unsure</option><option value="good">Positive</option></select></label>
         <label>Next earnings date <input type="date" id="n-date"></label>
       </div>
       <p class="note" id="datenote"></p>
@@ -147,12 +148,12 @@
     <div>
       <p id="chosen"></p>
       <div id="legs"></div>
-      <p class="note">Replace the model price with the midpoint from your broker's option chain. Rankings update, but rows without a real quote still use the model.</p>
+      <p class="note">Replace the model price with the midpoint from your broker’s option chain. The rankings update, and any option without a quote still uses the model price.</p>
     </div>
     <div class="form">
-      <label>Why this hedge? <textarea id="d-why" rows="3" placeholder="What it protects, and why it beats the next one in the ranking"></textarea></label>
-      <label>Scheduled news before expiration <textarea id="d-news" rows="2" placeholder="Fed meeting, inflation report, earnings"></textarea></label>
-      <label>What would make you close it early? <textarea id="d-exit" rows="2"></textarea></label>
+      <label>Rationale <textarea id="d-why" rows="3" placeholder="What it protects, and why it beats the next alternative"></textarea></label>
+      <label>Key dates before expiration <textarea id="d-news" rows="2" placeholder="Fed meeting, inflation report, earnings"></textarea></label>
+      <label>Exit conditions <textarea id="d-exit" rows="2" placeholder="What would make you close the hedge early"></textarea></label>
       <div class="buttons"><button id="b-save" type="button" class="primary">Save decision</button><button id="b-copy" type="button">Copy as text</button></div>
       <p id="said" role="status"></p>
     </div>
@@ -161,42 +162,42 @@
 </section>
 
 <section class="band" id="fund">
-  <div class="headrow"><h2>Your portfolio</h2>
+  <div class="headrow"><h2>Portfolio</h2>
     <div class="buttons"><button id="b-long" type="button">Sample portfolio</button><button id="b-short" type="button">Sample short portfolio</button><button id="b-clear" type="button">Clear</button><button id="b-undo" type="button" hidden>Undo</button></div></div>
   <div class="up" id="drop">
-    <div><h3>Upload your holdings</h3>
-      <p>Drop in a positions export from your broker, as CSV or Excel. It needs ticker and shares columns. Add the price you paid, so the site can rank by gain. The file stays in your browser. Holdings leave it only if you share them.</p>
+    <div><h3>Upload holdings</h3>
+      <p>Upload a positions export from your broker as a CSV or Excel file. Ticker and share count are required. Include your purchase price so I can rank by gain. The file stays in your browser. Holdings leave it only if you share them.</p>
       <label class="file"><input type="file" id="u-file" accept=".csv,.tsv,.txt,.xlsx,.xls"><span>Choose a file</span></label></div>
-    <div><label for="u-paste">Or paste ticker, shares and price paid</label>
+    <div><label for="u-paste">Or paste tickers, shares and purchase prices</label>
       <textarea id="u-paste" rows="3" placeholder="AAPL 200 210.50&#10;NKE 300 61"></textarea>
-      <button id="b-paste" type="button">Use this list</button></div>
+      <button id="b-paste" type="button">Load holdings</button></div>
   </div>
   <p id="u-said" role="status"></p>
   <div id="group">
-    <h3>Share with your class</h3>
-    <div id="g-signin"><p>Sign up to share a portfolio with your class or join one. You don’t need an account to use the tools on your own.</p><button id="g-start" type="button" class="primary">Sign up with Google</button></div>
+    <h3>Shared portfolios</h3>
+    <div id="g-signin"><p>Create an account to share a portfolio with your team or join one. You can use the tools on your own without an account.</p><button id="g-start" type="button" class="primary">Sign up with Google</button></div>
     <div id="g-mine" hidden><p>Your shared portfolios</p><div id="g-minelist" class="buttons"></div></div>
     <div id="g-out" class="cols" hidden>
-      <div><label for="g-code">Got an invite? Paste the link</label><div class="row"><input id="g-code" autocomplete="off" spellcheck="false"><button id="g-join" type="button">Join</button></div></div>
-      <div id="g-new" hidden><label for="g-title">Share the holdings below as</label><div class="row"><input id="g-title" maxlength="60" placeholder="Class portfolio"><button id="g-create" type="button" class="primary">Share</button></div><p class="note">You’ll get an invite link. People who join see the tickers, shares and prices paid.</p></div>
-      <p id="g-notlead" class="note" hidden>Co-chairs and faculty can share a portfolio. If you picked the wrong role, change it in My account.</p>
+      <div><label for="g-code">Have an invite? Paste the link</label><div class="row"><input id="g-code" autocomplete="off" spellcheck="false"><button id="g-join" type="button">Join</button></div></div>
+      <div id="g-new" hidden><label for="g-title">Share these holdings as</label><div class="row"><input id="g-title" maxlength="60" placeholder="Class portfolio"><button id="g-create" type="button" class="primary">Share</button></div><p class="note">You’ll receive an invite link. Members who join can see the tickers, share counts and purchase prices.</p></div>
+      <p id="g-notlead" class="note" hidden>Co-chairs and faculty can share a portfolio. You can change your role in My account.</p>
     </div>
     <div id="g-in" hidden>
       <p><b id="g-name"></b></p><p id="g-state"></p>
       <div id="g-invite" hidden><label for="g-link">Invite link for your members</label><div class="row"><input id="g-link" readonly><button id="g-copy" type="button">Copy invite</button></div><button id="g-reset" type="button" class="quiet">Make a new link</button></div>
       <div class="buttons"><button id="g-push" type="button" class="primary">Update for everyone</button><button id="g-load" type="button"></button><button id="g-own" type="button">Back to my own holdings</button><button id="g-stop" type="button">Stop sharing</button><button id="g-leave" type="button">Leave this portfolio</button></div>
-      <div id="g-people" hidden><h3>People</h3><p class="note">People pick their own role, so check a name before you let someone edit. You can’t see what they do with the tools.</p><ul id="g-list"></ul></div>
+      <div id="g-people" hidden><h3>Members</h3><p class="note">Roles are self-selected, so confirm who someone is before you let them edit. Members’ analysis stays private to them.</p><ul id="g-list"></ul></div>
     </div>
     <p id="g-said" role="status"></p>
   </div>
   <p class="note" id="samplenote"></p>
-  <table class="hold"><thead><tr><th>Ticker</th><th>Shares</th><th>Paid</th><th>Price</th><th class="beta">Beta</th><th class="val">Value</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  <table class="hold"><thead><tr><th>Ticker</th><th>Shares</th><th>Cost</th><th>Price</th><th class="beta">Beta</th><th class="val">Value</th><th></th></tr></thead><tbody id="rows"></tbody></table>
   <div class="headrow"><button id="b-add" type="button">Add a holding</button><p id="total"></p></div>
-  <p class="note">Paid is your average price per share. Use negative shares for a short position. Beta is how far a holding tends to move when SPY moves 1%. Known tickers fill in their close from <span class="asof"></span> and their beta over up to 2 years. Prices update after each trading day. A price you type in stays as you typed it.</p>
+  <p class="note">Cost is your average purchase price per share. Enter short positions as negative shares. Beta is how much a holding tends to move when SPY moves 1%. For tickers I cover, prices are the close from <span class="asof"></span> and betas use up to 2 years of data. Prices update after each trading day. Any price you enter yourself stays fixed.</p>
 </section>
 
 <section class="band dark" id="market">
-  <h2>Market check for a whole-portfolio hedge</h2>
+  <h2>Market conditions</h2>
   <div class="cols">
     <div id="checks">
       <label class="tick"><input type="checkbox" id="k-200"> <span>S&amp;P 500 is below its 200-day average</span></label>
@@ -205,58 +206,61 @@
       <p class="note" id="marketnote"></p>
     </div>
     <div>
-      <h3>How often the S&amp;P 500 fell more than 5% in the next month</h3>
+      <h3>How often the S&amp;P 500 fell more than 5% the following month</h3>
       <div id="freq" class="bars"></div>
-      <p class="note">2005 to 2026. Average next-month returns were positive in all four groups, so the checks say how big a drop to plan for. They don't say which way the market will go.</p>
+      <p class="note">2005 to 2026. Average returns the following month were positive in all four groups, so use these signals to size the decline you plan for, not to predict direction.</p>
     </div>
   </div>
 </section>
 
 <section class="band white" id="evidence">
-  <h2>What I tested</h2>
-  <h3>A big run-up means bigger swings after earnings, not a likely drop</h3>
+  <h2>Research behind the tool</h2>
+  <p>I tested the main ideas on this site before relying on them. These are the results, including the ones that argue against hedging.</p>
+  <dl class="lessons key"><div><dt>50% vs 49%</dt><dd>How often a stock fell after earnings following a run-up of more than 20%, against all reports. A run-up alone doesn’t predict a decline.</dd></div><div><dt>6.1% vs 10.5%</dt><dd>Annual growth of the S&amp;P 500 with a 5% put held continuously, against no hedge. Hedge for a specific reason, not by default.</dd></div><div><dt>6.1% vs 11.0%</dt><dd>Annual return of an index that writes calls every month, against the S&amp;P 500, from 2006 to 2025.</dd></div></dl>
+  <details class="more"><summary>Read the full research</summary>
+  <h3>A strong run-up points to larger earnings moves, not to a decline</h3>
   <div class="cols">
     <div><p>I measured 17,294 earnings reactions for 516 stocks from 2018 to 2026. When a stock was up more than 20% in the 3 months before its report, it fell the next session 50% of the time, against 49% for all reports. The average move was still slightly up.</p>
-      <p>Falls of more than 5% were more common, at 20% against 16% for the rest. So a run-up makes the hedge worth pricing, but you still need your own reason to expect bad news.</p>
+      <p>Declines of more than 5% were more common, at 20% against 16% for the rest. A run-up is a good reason to price a hedge, but you still need your own reason to expect bad news.</p>
       <p class="note">These are mostly today’s S&amp;P 500 companies, so firms that collapsed or were dropped are missing.</p></div>
-    <div><h3>Chance of a 5% or bigger fall after earnings, by the stock’s usual move</h3><div id="eb" class="bars wide"></div></div>
+    <div><h3>Probability of a decline of 5% or more after earnings, by the stock’s typical move</h3><div id="eb" class="bars wide"></div></div>
   </div>
-  <h3>Hedging all the time costs return</h3>
-  <p>I ran one-month S&amp;P 500 hedges from October 2005 to December 2026, renewed every month. Option prices were modelled from the VIX, because I had no historical option quotes, so treat the gaps between hedges as rough.</p>
-  <table class="stack study"><thead><tr><th>Hedge, held all the time</th><th>Growth a year</th><th>Worst drawdown</th></tr></thead><tbody id="study"></tbody></table>
-  <p>Selling a quarter of the portfolio cut the drawdown more than buying 5% puts did, and cost less. That's why the answer at the top always compares the hedge with simply selling.</p>
-  <p>The collar had the smallest drawdown, but its 7.9% is probably a little high, because my model pays more for written calls than the real market did. When I lowered those call prices to match the real index below, the collar grew about 6.5% a year with a 37% drawdown. That still beat the 5% put alone on both.</p>
-  <p>Hedging only when the S&amp;P 500 was below its 200-day average kept the 5% put's drawdown at 46% and raised its growth from 6.1% to 8.9% a year. The growth gain showed up both before and after 2016. But from 2016 on, timing it this way protected less, and it was unhedged going into the 2020 crash.</p>
-  <h3 id="calls">Writing calls pays you now and costs you in good years</h3>
+  <h3>Continuous hedging reduces returns</h3>
+  <p>I ran one-month S&amp;P 500 hedges from October 2005 to December 2026, renewed every month. Option prices were modelled from the VIX, because I did not have historical option quotes, so treat the differences between hedges as approximate.</p>
+  <table class="stack study"><thead><tr><th>Strategy, held continuously</th><th>Annual growth</th><th>Maximum drawdown</th></tr></thead><tbody id="study"></tbody></table>
+  <p>Selling a quarter of the portfolio cut the drawdown more than buying 5% puts did, and cost less. That is why I always compare a hedge with simply trimming the position.</p>
+  <p>The collar had the smallest drawdown, but its 7.9% growth is probably overstated, because my model pays more for written calls than the market did. When I lowered those call prices to match the real index below, the collar grew about 6.5% a year with a 37% drawdown. That still beat the 5% put on both measures.</p>
+  <p>Hedging only when the S&amp;P 500 was below its 200-day average kept the 5% put’s drawdown at 46% and raised its growth from 6.1% to 8.9% a year. The growth gain showed up both before and after 2016. But from 2016 on, timing it this way protected less, and it was unhedged going into the 2020 crash.</p>
+  <h3 id="calls">Writing calls adds income but gives up strong years</h3>
   <div class="cols">
-    <div><p>This one uses real index returns, not my model. The Cboe BuyWrite Index (BXM) holds the S&amp;P 500 and writes a one-month call at about today’s price every month. From 2006 to 2025 it grew 6.1% a year, against 11.0% for the S&amp;P 500 with dividends.</p>
-      <p>It beat the S&amp;P 500 in 5 of those 20 years, mostly flat or falling ones. In 2008 it still lost 28.7%, against 37.0%. In 2020 it lost 2.8% while the S&amp;P 500 gained 18.4%, because it took the crash and then missed most of the rebound.</p></div>
-    <div><p>Buying calls has its own catch. Selling your shares and buying calls at today’s price works out about the same as keeping the shares and buying puts at that price. In the table above, that put grew 1.7% a year against 10.5% with no hedge, so the swap is costly if you keep doing it.</p>
-      <p class="note">Yearly BXM and S&amp;P 500 returns are from <a href="https://www.ftportfolios.com/Commentary/MarketCommentary/2026/3/24/an-update-on-covered-call-returns" target="_blank" rel="noopener">First Trust, March 2026</a>. I worked out the yearly averages.</p></div>
+    <div><p>These figures are actual index returns, not my model. The Cboe BuyWrite Index (BXM) holds the S&amp;P 500 and writes a one-month call at about today’s price every month. From 2006 to 2025 it grew 6.1% a year, against 11.0% for the S&amp;P 500 with dividends.</p>
+      <p>It beat the S&amp;P 500 in 5 of those 20 years, mostly flat or falling ones. In 2008 it still lost 28.7%, against 37.0%. In 2020 it lost 2.8% while the S&amp;P 500 gained 18.4%, because it absorbed the crash and then missed most of the rebound.</p></div>
+    <div><p>Replacing shares with calls has its own cost. Selling your shares and buying calls at today’s price gives roughly the same result as keeping the shares and buying puts at that price. In the table above, that put grew 1.7% a year against 10.5% with no hedge, so the swap is expensive as a standing strategy.</p>
+      <p class="note">Yearly BXM and S&amp;P 500 returns are from <a href="https://www.ftportfolios.com/Commentary/MarketCommentary/2026/3/24/an-update-on-covered-call-returns" target="_blank" rel="noopener">First Trust, March 2026</a>. I calculated the annual averages.</p></div>
   </div>
-  <h3>What I learned from my futures backtests</h3>
+  <h3>Lessons from my futures research</h3>
   <dl class="lessons">
-    <div><dt>+93%, then −24%</dt><dd>One of my Nasdaq futures setups gained 93% over the 3 years I tuned it on. On 2015 to 2023 data it had never seen, the same rules lost 24%. A good recent record doesn't prove a rule works.</dd></div>
-    <div><dt>0 of 63</dt><dd>None of the 63 outside signals I tested, including the VIX curve, yields and dealer positioning, held up over the whole period. So I left market predictions out of this site. The view on the news has to be yours.</dd></div>
-    <div><dt>48%</dt><dd>That's how often a signal pointed the same way in 2015–2021 and in 2022–2026, about a coin flip. Write down what would prove you wrong before you trade.</dd></div>
-  </dl>
+    <div><dt>+93%, then −24%</dt><dd>One of my Nasdaq futures setups gained 93% over the 3 years I tuned it on. On 2015 to 2023 data it had never seen, the same rules lost 24%. A strong recent record does not prove that a rule works.</dd></div>
+    <div><dt>0 of 63</dt><dd>None of the 63 outside signals I tested, including the VIX curve, yields and dealer positioning, held up over the whole period. For that reason I left market predictions out of this site. The view on the news has to be yours.</dd></div>
+    <div><dt>48%</dt><dd>How often a signal pointed the same way in 2015–2021 and in 2022–2026, about the same as a coin flip. Decide what would prove you wrong before you trade.</dd></div>
+  </dl></details>
 </section>
 </main>
 <dialog id="d-acct" aria-labelledby="d-title">
   <div class="headrow"><h2 id="d-title"></h2><button id="d-close" type="button" class="x" aria-label="Close">×</button></div>
   <p id="d-lead" hidden></p>
-  <div id="d-google"><p>I store your name, your role and any portfolio you share. Google also gives me your email address. What you do with the tools stays in your browser. <a href="privacy.html">Privacy</a></p><button id="d-go" type="button" class="primary">Continue with Google</button></div>
+  <div id="d-google"><p>I store your name, your role and any portfolio you share. Google also gives me your email address. Your analysis stays in your browser. <a href="privacy.html">Privacy</a></p><button id="d-go" type="button" class="primary">Continue with Google</button></div>
   <div id="d-role" hidden><fieldset><legend>You can change this later.</legend>
-    <label><input type="radio" name="role" value="member"><span><b>Member</b> Join a portfolio and use the tools on it</span></label>
+    <label><input type="radio" name="role" value="member"><span><b>Member</b> Join a portfolio and analyze it</span></label>
     <label><input type="radio" name="role" value="cochair"><span><b>Co-chair</b> Share a portfolio and invite members</span></label>
     <label><input type="radio" name="role" value="faculty"><span><b>Faculty</b> Share a portfolio and invite members</span></label></fieldset>
     <button id="d-finish" type="button" class="primary">Finish sign-up</button></div>
-  <div id="d-invite" hidden><p>You’re invited to <b id="d-what"></b>. The people running it will see your name and role. They won’t see your scenarios, picks, questions or saved decisions.</p><button id="d-join" type="button" class="primary">Join</button></div>
+  <div id="d-invite" hidden><p>You’re invited to <b id="d-what"></b>. The people running it will see your name and role. They won’t see your analysis or saved decisions.</p><button id="d-join" type="button" class="primary">Join</button></div>
   <div id="d-account" hidden><p id="d-who"></p><label for="d-role2">Role</label><select id="d-role2"><option value="member">Member</option><option value="cochair">Co-chair</option><option value="faculty">Faculty</option></select>
     <div class="buttons"><button id="d-out" type="button">Sign out</button><button id="d-del" type="button">Delete my account</button></div></div>
   <p id="d-said" role="status"></p>
 </dialog>
 
-<footer class="band dark"><p id="by">By <b>Simon Stimac</b> &middot; <a href="https://www.linkedin.com/in/simon-stimac-7b885533a" target="_blank" rel="noopener">LinkedIn</a></p><p>I made this for learning. It isn’t investment advice. Earnings dates are estimates from SEC filings and headlines come from Yahoo Finance. Prices are closes from <span class="asof"></span>, updated after each trading day. <a href="privacy.html">Privacy</a>. Check strikes, expirations and quotes with your broker, and follow any rules your class or fund has on options.</p></footer>
+<footer class="band dark"><p id="by">By <b>Simon Stimac</b> &middot; <a href="https://www.linkedin.com/in/simon-stimac-7b885533a" target="_blank" rel="noopener">LinkedIn</a></p><p>I built Hedge Outlook for education. It is not investment advice. Earnings dates are estimates from SEC filings and headlines come from Yahoo Finance. Prices are as of the close on <span class="asof"></span>, updated after each trading day. <a href="privacy.html">Privacy</a>. Confirm strikes, expirations and quotes with your broker, and follow your fund’s rules on options.</p></footer>
 <script src="prices.js"></script><script src="hedge.js"></script><script src="importer.js"></script><script src="app.js"></script>
 </body></html>
