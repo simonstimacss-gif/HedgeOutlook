@@ -19,6 +19,26 @@ const Hedge = (() => {
   const step = S => S >= 200 ? 5 : S >= 100 ? 2.5 : 1;
   const key = l => l.type + l.k;
 
+  // The volatility that gives this price, or null when the price is outside what the model can reach
+  const implied = (price, type, S, K, T, r, q) => {
+    let lo = 0.01, hi = 5; if (!(price > bs(type, S, K, T, r, q, lo)) || price > bs(type, S, K, T, r, q, hi)) return null;
+    for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (bs(type, S, K, T, r, q, m) < price) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  };
+  // Real quotes for one expiration: {strike: [call bid, call ask, put bid, put ask]}. You buy at the ask and sell at the bid.
+  const side2 = (ch, type, k) => { const x = ch?.[k]; if (!x) return null; const [b, a] = type === 'call' ? x : x.slice(2); return a > 0 && a >= b ? [b, a] : null; };
+  const fill = (ch, l) => { const x = side2(ch, l.type, l.k); return x && (l.q > 0 ? x[1] : x[0] > 0 ? x[0] : null); };
+  const midVol = (c, type, k) => { const x = side2(c.chain, type, k); return x && x[0] > 0 ? implied((x[0] + x[1]) / 2, type, c.S, k, c.days / 365, c.r, div(c)) : null; };
+  // At-the-money volatility in a set of real quotes: the average of the call and put at the closest strike that has both
+  function atmVol(c) {
+    for (const k of Object.keys(c.chain || {}).map(Number).sort((a, b) => Math.abs(a - c.S) - Math.abs(b - c.S)).slice(0, 4)) {
+      if (Math.abs(k / c.S - 1) > 0.1) break;
+      const v = ['call', 'put'].map(t => midVol(c, t, k)); if (v[0] && v[1]) return (v[0] + v[1]) / 2;
+    }
+    return null;
+  }
+
+  // chain: real quotes for this expiration (see fill). Strikes are then the listed ones, and an option without a usable quote is left out.
   // c: {exposure, S, betaU, atm, days, r, drop, limit, budget, allow, quotes, single, held, q, flat, wk, wn}
   // allow: 'buy' bought options, 'fund' adds covered calls and collars but no spreads or uncovered writing, 'spread' bought options, spreads and written calls, 'collar' everything
   // q: dividend yield. wk, wn: a strike and a number of calls to write chosen by the user
@@ -29,18 +49,27 @@ const Hedge = (() => {
     const full = E / (100 * c.S * c.betaU), nMax = Math.max(1, c.single ? Math.floor(full + 1e-9) : Math.round(full));
     const st = step(c.S), scale = Math.min(4, Math.max(1, c.atm / 0.16));
     const strike = off => Math.round(c.S * (1 + off * scale / 100) / st) * st;
-    const price = l => c.quotes?.[key(l)] ?? bs(l.type, c.S, l.k, T, c.r, div(c), vol(c, c.atm, l.k / c.S, T));
+    const listed = Object.keys(c.chain || {}).map(Number), reach = Math.max(st, 0.02 * scale * c.S);
+    const leg = (type, off, q) => { // the listed strike closest to the one wanted
+      if (!listed.length) return { type, k: strike(off), q };
+      const want = c.S * (1 + off * scale / 100); let k = null;
+      for (const x of listed) if (Math.abs(x - want) <= reach && (k === null || Math.abs(x - want) < Math.abs(k - want)) && fill(c.chain, { type, k: x, q }) !== null) k = x;
+      return k && { type, k, q };
+    };
+    const price = l => c.quotes?.[key(l)] ?? fill(c.chain, l) ?? bs(l.type, c.S, l.k, T, c.r, div(c), vol(c, c.atm, l.k / c.S, T));
     const real = l => bs(l.type, c.S, l.k, T, DRIFT * c.betaU, div(c), c.atm * VOLSHARE) * Math.exp(DRIFT * c.betaU * T); // average payoff
     const covered = side > 0 ? (c.single ? Math.floor(full + 1e-9) : nMax) : 0; // calls the position is big enough to write
     const backed = c.single || c.allow !== 'fund' ? covered : Math.min(covered, Math.floor((c.held || 0) / 100)); // the same, counting only calls with shares behind them where the rules need that
     const shapes = [], spreads = c.allow === 'spread' || c.allow === 'collar', collars = c.allow === 'collar' ? covered || side < 0 : c.allow === 'fund' && backed;
-    const add = (family, legs) => { if (legs.every(l => l.k > 0) && new Set(legs.map(key)).size === legs.length && !(legs.length > 1 && legs[0].k === legs[1].k)) shapes.push({ family, legs }); };
+    const seen = new Set();
+    const add = (family, legs) => { if (!legs.every(l => l?.k > 0)) return; const id = family + legs.map(l => l.q + key(l)); if (seen.has(id)) return; seen.add(id); if ( new Set(legs.map(key)).size === legs.length && !(legs.length > 1 && legs[0].k === legs[1].k)) shapes.push({ family, legs }); };
     for (const a of [0, 2.5, 5, 7.5, 10]) {
-      const buy = { type: main, k: strike(-side * a), q: 1 };
+      const buy = leg(main, -side * a, 1);
       add('buy', [buy]);
-      if (spreads) for (const b of [10, 15, 20]) if (b - a >= 5) add('spread', [buy, { type: main, k: strike(-side * b), q: -1 }]);
-      if (collars) for (const b of [5, 7.5, 10]) add('collar', [buy, { type: other, k: strike(side * b), q: -1 }]);
+      if (spreads) for (const b of [10, 15, 20]) if (b - a >= 5) add('spread', [buy, leg(main, -side * b, -1)]);
+      if (collars) for (const b of [5, 7.5, 10]) add('collar', [buy, leg(other, side * b, -1)]);
     }
+    if (c.chain && !shapes.length) return solve({ ...c, chain: null }); // no usable quotes near today's price
     const base = x => c.exposure * x;
     const finish = (o) => {
       let worst = 0;
@@ -50,8 +79,8 @@ const Hedge = (() => {
     };
     const build = (s, n) => {
       const share = s.family === 'swap' ? Math.min(1, n / full) : 0; // shares sold to make room for the calls
-      const legs = s.legs.map(l => ({ ...l, price: price(l), quoted: c.quotes?.[key(l)] != null }));
-      const per = legs.reduce((t, l) => t + l.q * l.price + SPREAD * l.price, 0);
+      const legs = s.legs.map(l => ({ ...l, price: price(l), quoted: c.quotes?.[key(l)] != null, real: c.quotes?.[key(l)] == null && fill(c.chain, l) !== null }));
+      const per = legs.reduce((t, l) => t + l.q * l.price + (l.real ? 0 : SPREAD * l.price), 0); // a real bid or ask already includes the spread
       const premium = 100 * n * per + FEE * n * legs.length;
       const back = 100 * n * legs.reduce((t, l) => t + l.q * real(l), 0);
       return finish({ ...s, id: s.family + legs.map(l => l.q + key(l)).join('/'), legs, n, share, premium, cost: premium - back + share * E * (DRIFT - c.r) * T,
@@ -69,17 +98,17 @@ const Hedge = (() => {
     for (const o of options) o.uncovered = o.family === 'collar' && !c.single && 100 * o.n > side * (c.held || 0);
     // Calls on shares you own. Listed by strike and never suggested as the best hedge: writing them only softens a fall, and buying them adds to the position.
     const calls = [];
-    const each = (family, offs, q, make) => { for (const k of new Set(offs.map(strike))) if (k > 0) calls.push(make({ family, legs: [{ type: 'call', k, q }] })); };
+    const each = (family, offs, q, make) => { for (const k of new Set(offs.map(x => leg('call', x, q)?.k))) if (k > 0) calls.push(make({ family, legs: [{ type: 'call', k, q }] })); };
     const most = (s, ok, lim) => { let o = build(s, 1); for (let n = 2; n <= lim && ok(o); n++) { const p = build(s, n); if (s.family === 'long' && !p.affordable) break; o = p; } return o; };
     if (side > 0) {
       if (backed && c.allow !== 'buy') {
-        const n = Math.min(backed, Math.max(1, Math.floor(c.wn) || backed)), ks = [0, 2.5, 5, 10].map(strike);
+        const n = Math.min(backed, Math.max(1, Math.floor(c.wn) || backed)), ks = [0, 2.5, 5, 10].map(x => leg('call', x, -1)?.k);
         for (const k of [...new Set(c.wk > 0 ? [...ks, c.wk] : ks)].sort((a, b) => a - b)) if (k > 0) calls.push(build({ family: 'write', legs: [{ type: 'call', k, q: -1 }] }, n));
       }
       each('long', [0, 5, 10], 1, s => most(s, () => true, nMax)); // as many as the premium budget allows, up to one per 100 shares
       if (covered) each('swap', [0, 5], 1, s => most(s, o => !o.meets, covered)); // fewest that keep the loss inside the limit
     }
-    return { side, main, full, nMax, covered, backed, none, trim, options, calls, best: options.find(o => !o.uncovered), T };
+    return { real: !!c.chain, side, main, full, nMax, covered, backed, none, trim, options, calls, best: options.find(o => !o.uncovered), T };
   }
   // Black-Scholes value of position plus hedge before expiration: x = stock move, days left, volatility then
   function mark(c, o, x, daysLeft, atm) {
@@ -89,12 +118,12 @@ const Hedge = (() => {
     return { price: S, stock, hedge, net: stock + hedge };
   }
   function greeks(c, o) {
-    const T = c.days / 365, g = { delta: 0, theta: 0, vega: 0 };
-    const val = (S, t, dv) => o.legs.reduce((a, l) => a + l.q * bs(l.type, S, l.k, t, c.r, div(c), vol(c, c.atm, l.k / c.S, T) + dv), 0) * 100 * o.n;
+    const T = c.days / 365, g = { delta: 0, theta: 0, vega: 0 }, vs = o.legs.map(l => midVol(c, l.type, l.k) ?? vol(c, c.atm, l.k / c.S, T)), lv = l => vs[o.legs.indexOf(l)];
+    const val = (S, t, dv) => o.legs.reduce((a, l) => a + l.q * bs(l.type, S, l.k, t, c.r, div(c), lv(l) + dv), 0) * 100 * o.n;
     g.delta = (val(c.S * 1.001, T, 0) - val(c.S * 0.999, T, 0)) / (c.S * 0.002) - (o.share || 0) * c.exposure / (c.S * c.betaU);
     g.theta = val(c.S, Math.max(T - 1 / 365, 1e-5), 0) - val(c.S, T, 0);
     g.vega = val(c.S, T, 0.005) - val(c.S, T, -0.005);
-    const l = o.legs[0], v = vol(c, c.atm, l.k / c.S, T), d2 = (Math.log(c.S / l.k) + (c.r - div(c) - v * v / 2) * T) / (v * Math.sqrt(T));
+    const l = o.legs[0], v = lv(l), d2 = (Math.log(c.S / l.k) + (c.r - div(c) - v * v / 2) * T) / (v * Math.sqrt(T));
     g.itm = l.type === 'put' ? cdf(-d2) : cdf(d2);
     return g;
   }
@@ -103,6 +132,6 @@ const Hedge = (() => {
     const K = o.legs[0].k, sh = 100 * o.n, per = -o.premium / sh;
     return { K, sh, per, premium: -o.premium, cushion: per / c.S, breakeven: c.S - per, sale: K + per, max: sh * (K - c.S + per), chance: greeks(c, o).itm };
   }
-  return { solve, mark, covered, greeks, bs, iv, cdf, SPREAD, FEE, DRIFT, VOLSHARE };
+  return { solve, atmVol, implied, mark, covered, greeks, bs, iv, cdf, SPREAD, FEE, DRIFT, VOLSHARE };
 })();
 if (typeof module !== 'undefined') module.exports = Hedge;

@@ -48,6 +48,14 @@
     <h2 id="verdict"></h2>
     <p id="why"></p>
     <dl id="figures"></dl>
+    <div id="px">
+      <p id="px-now"></p>
+      <div class="buttons"><label class="file"><input type="file" id="px-file" accept=".csv,.txt" multiple><span>Load real quotes</span></label><button id="px-off" type="button" hidden>Remove quotes</button></div>
+      <p id="px-said" role="status"></p>
+      <details><summary>How to get real quotes for free</summary>
+        <ol><li>Open <a id="px-link" target="_blank" rel="noopener"></a>.</li><li>Set the filters to show all strikes and all expirations, then view the chain.</li><li>Choose Download CSV.</li><li>Load that file here without opening it in Excel first.</li></ol>
+        <p>Cboe’s quotes are delayed and free to download for your own use. I can’t post them for everyone, so each person loads their own file. It stays in your browser and isn’t shared with your portfolio. Load a file for each ticker you want to price. This one is for <b id="px-t"></b>.</p></details>
+    </div>
     <ul id="warnings"></ul>
   </div>
   <div class="plot">
@@ -73,12 +81,12 @@
   <p id="ranknote"></p>
   <p class="note" id="rankwarn">Premium income has a cost. From 2006 to 2025, an index that wrote S&amp;P 500 calls every month <a href="#calls">trailed the S&amp;P 500</a>.</p>
   <div id="gridbox" class="wide" hidden><table class="rank"><thead><tr><th>Strike</th><th>Premium</th><th>Decline covered</th><th>Breakeven</th><th>Sale price with premium</th><th>Maximum gain</th><th>Probability of assignment</th></tr></thead><tbody id="grid"></tbody></table>
-    <p class="note">Premiums are after an estimated 3% bid-ask cost and $0.65 a contract. Confirm that your broker lists these strikes and dates, then enter its price under Your decision.</p></div>
+    <p class="note">Premiums include $0.65 a contract. Model prices also take off an estimated 3% bid-ask cost, and those strikes may not be listed, so load real quotes or check your broker.</p></div>
   <table id="ranktable" class="stack rank"><thead><tr><th>Position</th><th>Contracts</th><th>Premium</th><th>Estimated cost</th><th>Maximum loss</th><th>Result</th></tr></thead><tbody id="rank"></tbody></table>
   <details><summary>How I rank the hedges</summary>
     <ol>
       <li>Identify the exposure. Shares you own lose value when the stock falls, so they call for puts. A short position loses when it rises, so it calls for calls. For the whole portfolio, each value is multiplied by its beta and added up.</li>
-      <li>Price each strike with Black-Scholes, using the implied volatility above and a higher volatility for lower strikes. Add 3% of each option's price for the bid-ask spread and $0.65 a contract.</li>
+      <li>Price each strike with Black-Scholes, using the implied volatility above and a higher volatility for lower strikes. Add 3% of each option's price for the bid-ask spread and $0.65 a contract. If you load real quotes, I use the listed strikes instead, buying at the ask and selling at the bid.</li>
       <li>Calculate the loss at expiration for every move from zero to the decline you chose, and keep the hedges that stay within your loss limit and premium budget.</li>
       <li>Rank by estimated cost: the premium minus what the options would pay back on average, if the market grows 8% a year and moves 90% as much as implied volatility suggests. Both of those figures are assumptions.</li>
     </ol>
@@ -148,7 +156,7 @@
     <div>
       <p id="chosen"></p>
       <div id="legs"></div>
-      <p class="note">Replace the model price with the midpoint from your broker’s option chain. The rankings update, and any option without a quote still uses the model price.</p>
+      <p class="note">Enter a price from your broker to replace the one shown. The rankings update. I add 3% to prices you enter and to model prices for the bid-ask spread.</p>
     </div>
     <div class="form">
       <label>Rationale <textarea id="d-why" rows="3" placeholder="What it protects, and why it beats the next alternative"></textarea></label>

@@ -81,6 +81,7 @@ h1,h2{font-family:var(--serif);font-weight:700;letter-spacing:-.01em}h1{font-siz
 nav.band{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--rule);padding-block:0;gap:26px;scrollbar-width:none}nav a{text-decoration:none;font-size:15px;font-weight:500;padding:13px 0;border-bottom:3px solid transparent}nav a:hover{border-color:var(--accent)}html{scroll-padding-top:60px}
 button,.btn,input,select,textarea,.file span,.plot,.up,#group{border-radius:4px}.plot{border:1px solid var(--rule)}.up{border-width:1px}#modes button{border-radius:0}
 .lessons.key{margin:22px 0 8px}.more{margin-top:12px}.more>h3:first-of-type{margin-top:16px}.more h3{margin-top:32px}.more p+p{margin-top:16px}.more table+p{margin-top:16px}.lessons dt{font-family:var(--serif)}
+#px{border-left:3px solid var(--rule);padding:2px 0 2px 16px;margin-top:22px;font-size:15px}#px.real{border-color:var(--accent)}#px .buttons{margin-top:10px;align-items:center}#px .file{margin:0}#px-said:not(:empty){margin-top:10px}#px details{margin-top:10px}#px ol{margin:10px 0;padding-left:20px}
 [hidden]{display:none!important}
 #g-in,#g-signin{display:grid;gap:12px;justify-items:start}#g-in>*{width:100%}#g-mine{margin-bottom:14px}#group #g-reset{margin-top:8px}
 #g-people h3{margin-top:12px}#g-list{list-style:none;margin:8px 0 0;padding:0}#g-list li{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--rule)}#g-list li>span:first-child{overflow-wrap:anywhere}

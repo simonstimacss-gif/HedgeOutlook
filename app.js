@@ -13,7 +13,7 @@ const FIELDS = ['k-200', 'k-50', 'k-vix', 'i-target', 'i-with', 'i-exp', 'i-limi
 // Fed decision days (second day of each 2027 meeting, federalreserve.gov) and inflation reports (bls.gov)
 const MACRO = [...['01-27', '03-17', '04-28', '06-09', '07-28', '09-15', '10-27', '11-17'].map(d => ['2027-' + d, 'Fed interest rate decision']), ...['01-13', '02-11', '03-10', '04-13', '05-12', '06-10', '07-14', '08-11', '09-14', '10-14', '11-10', '12-10'].map(d => ['2027-' + d, 'Inflation report (CPI)'])];
 const DROPS = [8, 9, 12, 15], FREQ = [6, 8, 14, 19];
-let rows = LONG(), sample = true, quotes = {}, pick = null, mode = 'hedge', plan = {}, group = null, log = [], undo = null, dropSet = false, ivSet = false, lims = { one: ['', ''], all: ['7', '2'] }, R = null, C = null;
+let rows = LONG(), sample = true, quotes = {}, chains = {}, pick = null, mode = 'hedge', plan = {}, group = null, log = [], undo = null, dropSet = false, ivSet = false, lims = { one: ['', ''], all: ['7', '2'] }, R = null, C = null;
 
 // Monthly expirations: third Fridays
 const DATE = { month: 'short', day: 'numeric', year: 'numeric' };
@@ -26,7 +26,7 @@ for (let m = 0; exps.length < 7; m++) {
   d.setDate(1 + (5 - d.getDay() + 7) % 7 + 14);
   if (holiday(d)) d.setDate(d.getDate() - 1);
   const days = Math.round((d - today) / 864e5);
-  if (days >= 7) exps.push({ days, label: d.toLocaleDateString('en-US', DATE) });
+  if (days >= 7) exps.push({ days, label: d.toLocaleDateString('en-US', DATE), iso: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` });
 }
 $('i-exp').innerHTML = exps.map(e => `<option value="${e.label}">${e.label} (${e.days} days)</option>`).join('');
 $('i-exp').value = (exps.find(e => e.days >= 35) || exps[0]).label;
@@ -80,10 +80,16 @@ const expNow = () => exps.find(x => x.label === $('i-exp').value) || exps[0];
 const earningsInside = f => f.days !== null && f.days < expNow().days;
 function pickExpiry() { // first monthly expiration at least a week after the expected report
   const f = single() ? facts(holding()) : null, want = f && f.days !== null && f.days < 120 ? Math.max(f.days + 7, 21) : 35;
-  $('i-exp').value = (exps.find(e => e.days >= want) || exps[exps.length - 1]).label;
+  const c = chainFor(underlying()), have = c ? exps.filter(e => c.exp[e.iso]) : [], from = have.length ? have : exps; // dates in your quote file come first
+  $('i-exp').value = (from.find(e => e.days >= want) || from[from.length - 1]).label;
 }
+// Real option quotes loaded from a file. They stay in this browser and are used for a few days, while the stock price still matches them.
+const QUOTE_DAYS = 5, chainFor = u => Object.hasOwn(chains, u) && -until(chains[u].on) <= QUOTE_DAYS ? chains[u] : null;
+const priceFits = c => Math.abs(num($('i-s').value) / c.last - 1) < .02;
+const chainAt = e => { const c = chainFor(underlying()); return c && priceFits(c) ? c.exp[e.iso] || null : null; };
+const marketVol = e => { const chain = chainAt(e), v = chain && Hedge.atmVol({ chain, S: num($('i-s').value), days: e.days, r: num($('i-r').value) / 100, q: num($('i-q').value) / 100 }); return v ? Math.round(v * 1000) / 10 : null; };
 function setVol() { // ordinary days plus one earnings-sized day when a report falls before expiration
-  if (!ivSet) $('i-iv').value = volFor(expNow().days);
+  if (!ivSet) $('i-iv').value = marketVol(expNow()) ?? volFor(expNow().days);
 }
 function volFor(T) {
   const k = known[underlying()], base = k ? k[3] : 40;
@@ -95,7 +101,7 @@ const mine = () => single() ? holding() : plan; // where choices about this posi
 const setDiv = () => { $('i-q').value = known[underlying()]?.[6] ?? 0; };
 function fillUnderlying() {
   const one = single(), [a, b] = lims[one ? 'one' : 'all'];
-  $('i-s').value = one ? num(holding().p) : known[underlying()][1];
+  $('i-s').value = chainFor(underlying())?.last ?? (one ? num(holding().p) : known[underlying()][1]);
   $('i-limit').value = a; $('i-budget').value = b;
   setDiv(); ivSet = false; quotes = {}; pick = null; pickExpiry(); setVol(); setDrop();
 }
@@ -138,13 +144,13 @@ function render() {
   const one = single(), h = holding(), u = underlying(), F = one ? score(h, gross) : null;
   drawPositions();
   for (const id of ['case', 'news']) $(id).hidden = !one;
-  const value = one ? Math.abs(num(h.sh) * num(h.p)) : gross, exposure = one ? num(h.sh) * num(h.p) : beta$;
+  const at = one && chainFor(u) ? num($('i-s').value) : num(h?.p), value = one ? Math.abs(num(h.sh) * at) : gross, exposure = one ? num(h.sh) * at : beta$, mv = marketVol(expNow());
   $('l-with').hidden = one;
   $('undlabel').textContent = u + ' price, $';
   $('droplabel').textContent = `${one ? u : 'Market'} ${exposure < 0 ? 'rise' : 'decline'} to hedge, %`;
   const inside = one && earningsInside(F);
-  $('ivnote').textContent = (ivSet ? 'Volatility is your own number. ' : one ? (known[u] ? `Volatility combines ${u}’s actual movement over the last 3 months without earnings days (${F.vol}%)${inside ? ` and one earnings day of ${F.typical === null ? 'a guessed' : 'its usual'} size (${F.jump.toFixed(1)}%)` : ''}. ` : 'I have no data for this ticker, so volatility is a 40% placeholder. ') : `${u} volatility is estimated from the ${u === 'SPY' ? 'VIX' : 'VXN'}, ${PRICES_ASOF}. `)
-    + (ivSet ? '' : 'Replace it with the at-the-money figure from your broker. ')
+  $('ivnote').textContent = (ivSet ? 'Volatility is your own number. ' : mv ? `Volatility is what the ${u} quotes you loaded imply at today’s price. ` : one ? (known[u] ? `Volatility combines ${u}’s actual movement over the last 3 months without earnings days (${F.vol}%)${inside ? ` and one earnings day of ${F.typical === null ? 'a guessed' : 'its usual'} size (${F.jump.toFixed(1)}%)` : ''}. ` : 'I have no data for this ticker, so volatility is a 40% placeholder. ') : `${u} volatility is estimated from the ${u === 'SPY' ? 'VIX' : 'VXN'}, ${PRICES_ASOF}. `)
+    + (ivSet || mv ? '' : 'Replace it with the at-the-money figure from your broker. ')
     + (dropSet ? 'The move to survive is your own number.' : one ? `The suggested ${F.side > 0 ? 'drop' : 'rise'} is ${inside ? 'the largest of its worst recent earnings reaction, 1.5 times its usual one, and a normal swing up to expiration. In my test, 12% of reports were worse than the worst of the previous 8' : 'a normal swing up to expiration. About 1 in 6 periods would be worse'}.` : `The suggested drop is about the worst 1 in 20 two-month market moves when ${checks()} of the 3 market checks are on.`);
   const n = checks();
   $('freq').innerHTML = FREQ.map((f, i) => `<div class="${i === n ? 'on' : ''}"><span>${plural(i, 'check')}</span><span><i style="width:${f / 19 * 100}%"></i></span><span>${f}%</span></div>`).join('');
@@ -159,7 +165,7 @@ function render() {
     return save();
   }
   const e = exps.find(x => x.label === $('i-exp').value) || exps[0];
-  C = { exposure, S, atm, days: e.days, single: one, r: num($('i-r').value) / 100, drop, betaU: one ? 1 : known[u][2], limit: value * num($('i-limit').value) / 100, budget: value * num($('i-budget').value) / 100, allow: $('i-allow').value, quotes, q: num($('i-q').value) / 100, flat: $('i-skew').value === 'flat', wk: num(mine().wk), wn: num(mine().wn), held: rows.filter(r => r.t === u).reduce((t, r) => t + num(r.sh), 0) };
+  C = { exposure, S, atm, days: e.days, single: one, r: num($('i-r').value) / 100, drop, betaU: one ? 1 : known[u][2], limit: value * num($('i-limit').value) / 100, budget: value * num($('i-budget').value) / 100, allow: $('i-allow').value, quotes, chain: chainAt(e), q: num($('i-q').value) / 100, flat: $('i-skew').value === 'flat', wk: num(mine().wk), wn: num(mine().wn), held: rows.filter(r => r.t === u).reduce((t, r) => t + num(r.sh), 0) };
   R = Hedge.solve(C);
   const best = suggest(), o = sel(), isBest = o === best, calls = onCalls(o), sold = 100 * o.n;
   if (isBest) pick = null;
@@ -183,6 +189,7 @@ function render() {
     if (!o.meets) w.push(`It misses your ${usd(C.limit)} loss limit by ${usd(o.worst - C.limit)}. Raise the limit, or hedge and sell some holdings too.`);
     if (!o.affordable) w.push(`The premium is over your ${usd(C.budget)} budget.`);
     if (cover > 1.15 && o.family !== 'long') w.push(`One contract covers more than ${who} holds, so this over-hedges. Selling some shares may fit better.`);
+    for (const l of o.legs) { const x = l.real && C.chain[l.k], [b, a] = x ? l.type === 'call' ? x : x.slice(2) : []; if (x && a - b > .25 * (a + b) / 2 && a - b > .1) w.push(`The ${l.k} ${l.type} has a wide spread, $${b.toFixed(2)} bid and $${a.toFixed(2)} ask. Use a limit order between them.`); }
     if (o.family === 'spread') w.push(`Protection stops growing once ${u} passes ${o.legs[1].k}. Beyond that, losses resume.`);
     if (o.family === 'collar') w.push(`The written ${o.legs[1].type}s cap ${R.side > 0 ? 'gains' : 'gains from a fall'} past ${o.legs[1].k}. ${R.side > 0 ? (C.held >= 100 * o.n ? `The ${u} shares held cover them.` : `You don’t hold the ${100 * o.n} ${u} shares needed to cover them, so your broker may treat them as uncovered and ask for margin. For that reason I don’t suggest it here.`) : 'Your broker may ask for margin.' + (o.uncovered ? ' For that reason I don’t suggest it here.' : '')}`);
     if (o.family === 'write') {
@@ -197,6 +204,7 @@ function render() {
     if (o.family !== 'write' && o.family !== 'long' && R.trim.meets && R.trim.share) { const gap = o.cost - R.trim.cost; w.push(`${name(R.trim).replace('Sell', 'Selling').replace('Close', 'Closing')} would also meet the limit, and is estimated to cost ${Math.abs(gap) < 25 ? 'about the same' : usd(Math.abs(gap)) + (gap > 0 ? ' less' : ' more')}.`); }
   }
   $('warnings').innerHTML = w.map(x => `<li>${esc(x)}</li>`).join('');
+  drawPrices(o, u, e);
   if (one) drawCase(F, o, u, e, unh); drawOutcomes(o, u, e, F);
   drawModes(); drawPlan(o, u); drawGrid(o, e); drawRank(o); drawChart(o, one ? u : 'market', best);
   const sum = `${o.legs.length ? `${o.premium < 0 ? 'Premium received' : 'Premium'} ${usd(Math.abs(o.premium))}, maximum loss ${usd(o.worst)}` : `Maximum loss ${usd(o.worst)}`}. ${o.ok ? 'Within your limits.' : !o.meets ? 'Exceeds your loss limit.' : 'Over your premium budget.'}`;
@@ -224,7 +232,7 @@ function callCase(f, o, u, e) {
     if (f.gain > .1) yes.push(`You are up ${(f.gain * 100).toFixed(0)}% since purchase, so being called away at $${K} would still be a sale at a good profit.`);
     if (held > n) yes.push(`The calls cover ${n.toLocaleString('en-US')} of your ${held.toLocaleString('en-US')} shares, so the rest keep all of their upside.`);
     if (inside) yes.push('Option prices are higher ahead of earnings, so you are paid more for the same strike.');
-    if (ivSet && known[u]) { const mv = volFor(expNow().days), iv = Math.round(C.atm * 100); if (iv - mv >= 2) yes.push(`Options are priced for ${iv}% volatility, and I estimate ${mv}% from how ${u} has moved. You’re paid for more movement than it has been making.`); else no.push(`Options are priced for ${iv}% volatility, ${mv - iv >= 2 ? `less than the ${mv}%` : `about the same as the ${mv}%`} I estimate from how ${u} has moved, so you aren’t paid extra for the risk.`); }
+    if ((ivSet || marketVol(e)) && known[u]) { const mv = volFor(expNow().days), iv = Math.round(C.atm * 100); if (iv - mv >= 2) yes.push(`Options are priced for ${iv}% volatility, and I estimate ${mv}% from how ${u} has moved. You’re paid for more movement than it has been making.`); else no.push(`Options are priced for ${iv}% volatility, ${mv - iv >= 2 ? `less than the ${mv}%` : `about the same as the ${mv}%`} I estimate from how ${u} has moved, so you aren’t paid extra for the risk.`); }
     no.push(`Below $${(C.S + per).toFixed(2)} you lose money from here, just as you would without the calls. Only the first ${(-per / C.S * 100).toFixed(1)}% of a fall is covered.`);
     if (view === 'bad') no.push('You expect negative news, and writing calls offers little protection. A put or a smaller position does more.');
     if (view === 'good') no.push(`You expect positive news, which is when you would give up the most above $${K}.`);
@@ -351,15 +359,15 @@ function drawGrid(o, e) {
   if (mode !== 'write' || o.family !== 'write') return void ($('grid').innerHTML = '');
   const i = Math.max(0, Math.min(exps.indexOf(e), exps.length - 3)), tv = single() ? num(mine().tv) : 0;
   $('grid').innerHTML = exps.slice(i, i + 3).map(x => {
-    const c = { ...C, days: x.days, atm: ivSet || x === e ? C.atm : volFor(x.days) / 100, quotes: x === e ? quotes : {} }, list = Hedge.solve(c).calls.filter(k => k.family === 'write');
-    return `<tr class="date"><th colspan="7">${x.label}, ${x.days} days</th></tr>` + list.map(k => { const v = Hedge.covered(c, k), on = x === e && v.K === o.legs[0].k;
+    const c = { ...C, days: x.days, chain: chainAt(x), atm: ivSet || x === e ? C.atm : (marketVol(x) ?? volFor(x.days)) / 100, quotes: x === e ? quotes : {} }, list = Hedge.solve(c).calls.filter(k => k.family === 'write');
+    return `<tr class="date"><th colspan="7">${x.label}, ${x.days} days${chainFor(underlying()) ? c.chain ? ', real quotes' : ', model prices' : ''}</th></tr>` + list.map(k => { const v = Hedge.covered(c, k), on = x === e && v.K === o.legs[0].k;
       return `<tr class="${on ? 'sel' : ''}"><td><button type="button" data-gk="${v.K}" data-ge="${x.label}" aria-pressed="${on}">$${v.K}</button></td><td>${usd(v.premium)}</td><td>${(v.cushion * 100).toFixed(1)}%</td><td>$${v.breakeven.toFixed(2)}</td><td>$${v.sale.toFixed(2)}${tv ? `<small>${pc((v.sale / tv - 1) * 100)} vs your value</small>` : ''}</td><td>${usd(v.max)}</td><td>${Math.round(v.chance * 100)}%</td></tr>`; }).join('');
   }).join('');
 }
 function drawModes() {
   for (const b of $('modes').children) { b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-pressed', b.dataset.mode === mode); }
   const h = holding(), need = mode === 'collar' ? 'Each collar needs' : 'Each call you write needs';
-  const why = mode === 'hedge' || callList().length ? '' : R.side < 0 && mode === 'write' ? 'Writing calls isn’t shown for a short position, because both lose when the price rises. Showing the hedge instead.' : R.side > 0 && single() && !R.covered ? `${need} 100 shares behind it, and you hold ${num(h?.sh)}. Showing the best hedge instead.` : R.side > 0 && !R.backed && $('i-allow').value === 'fund' ? `Your rules only allow written calls with shares behind them, and you don’t hold 100 ${underlying()} shares. Pick a single position to write calls on it. Showing the best hedge instead.` : `“${$('i-allow').selectedOptions[0].text}” is on under What the hedge must do, so ${mode === 'collar' ? 'collars' : 'written calls'} are off. Showing the best hedge instead.`;
+  const why = mode === 'hedge' || callList().length ? '' : R.real && mode !== 'long' && R.backed && $('i-allow').value !== 'buy' ? 'Your quote file has no usable strikes for this. Download it again with all strikes included. Showing the best hedge instead.' : R.side < 0 && mode === 'write' ? 'Writing calls isn’t shown for a short position, because both lose when the price rises. Showing the hedge instead.' : R.side > 0 && single() && !R.covered ? `${need} 100 shares behind it, and you hold ${num(h?.sh)}. Showing the best hedge instead.` : R.side > 0 && !R.backed && $('i-allow').value === 'fund' ? `Your rules only allow written calls with shares behind them, and you don’t hold 100 ${underlying()} shares. Pick a single position to write calls on it. Showing the best hedge instead.` : `“${$('i-allow').selectedOptions[0].text}” is on under What the hedge must do, so ${mode === 'collar' ? 'collars' : 'written calls'} are off. Showing the best hedge instead.`;
   $('modenote').textContent = why || (mode === 'long' && R.side < 0 ? 'On a short position, bought calls are the hedge.' : mode === 'collar' && R.side < 0 ? 'On a short position, a collar is the other way round: buy a call and write a put.' : ''); $('modenote').hidden = !$('modenote').textContent;
   const m = why ? 'hedge' : mode;
   $('ranktitle').textContent = { hedge: 'Alternative hedges', collar: 'Collars to compare', write: 'Strikes and dates to compare', long: 'Call strategies to compare' }[m];
@@ -413,19 +421,49 @@ function drawChart(o, what, best) {
   $('points').innerHTML = `<table><thead><tr><th>Move</th>${pts.map(x => `<th>${f(Math.max(-1, x * C.drop))}</th>`).join('')}</tr></thead><tbody>${line('No hedge', 'alt', R.none.pl)}${o === R.none ? '' : line(o === R.trim ? 'After selling' : onCalls(o) ? 'With calls' : 'Hedged', 'accent', o.pl)}${o === best || best === R.none ? '' : line('Suggested', 'soft', best.pl)}</tbody></table>`;
 }
 let legSig = '';
+const quoteTime = c => pretty(c.on) + (c.at ? ` at ${c.at} ET` : '');
+const priceSource = o => o.legs.every(l => l.real) ? `real bid and ask, ${quoteTime(chains[underlying()])}` : o.legs.every(l => l.quoted) ? 'broker quotes' : o.legs.some(l => l.real || l.quoted) ? 'part real quotes, part model prices' : 'model prices';
+function drawPrices(o, u, e) {
+  const c = chainFor(u), old = !c && chains[u];
+  $('px').className = R.real ? 'real' : '';
+  $('px-now').innerHTML = R.real ? `<b>Real option prices.</b> ${esc(u)} quotes from ${quoteTime(c)}, with the stock at $${c.last.toFixed(2)}. You buy at the ask and sell at the bid.${o.legs.length && !o.legs.every(l => l.real || l.quoted) ? ' This strike has no quote in your file, so it uses a model price.' : ''}`
+    : `<b>Model prices.</b> ${!c ? (old ? `Your ${esc(u)} quotes from ${quoteTime(old)} are out of date. Load a new file.` : `These are Black-Scholes estimates. Load real ${esc(u)} quotes before you pitch.`) : !priceFits(c) ? `The ${esc(u)} price you entered doesn’t match your quotes, which were taken at $${c.last.toFixed(2)}.` : c.exp[e.iso] ? 'Your quote file has no usable strikes near today’s price. Download it again with all strikes included.' : `Your quote file doesn’t include ${e.label}. Choose another expiration, or download it again with all expirations.`}`;
+  $('px-t').textContent = u; $('px-link').textContent = `Cboe’s ${u} quote table`; $('px-link').href = `https://www.cboe.com/delayed_quotes/${encodeURIComponent(u)}/quote_table/`;
+  $('px-off').hidden = !chains[u];
+}
+async function readChains(files) {
+  const said = [], ok = []; $('px-said').textContent = 'Reading…';
+  for (const f of files) try {
+    if (f.size > 2e7) throw Error('That file is too large for an option chain.');
+    const c = Importer.chain(await f.text(), [...valid().map(r => r.t), ...Object.keys(known)], exps.map(e => e.iso));
+    if (c.error) throw Error(c.error);
+    if (!c.on || until(c.on) > 0) c.on = iso(new Date(Math.min(f.lastModified || Date.now(), Date.now())));
+    if (-until(c.on) > QUOTE_DAYS) throw Error(`Those ${c.t} quotes are from ${pretty(c.on)}. Download a new file.`);
+    c.last ??= num(rows.find(r => r.t === c.t)?.p) || known[c.t]?.[1]; if (!(c.last > 0)) throw Error(`That file has no ${c.t} share price, so I can’t use its quotes.`);
+    chains[c.t] = c; ok.push(c.t);
+  } catch (e) { said.push(`${f.name}: ${e.message || 'That file could not be read.'}`); }
+  for (const t of Object.keys(chains).sort((a, b) => chains[a].on < chains[b].on ? -1 : 1).slice(0, -10)) if (!ok.includes(t)) delete chains[t]; // keep the browser's storage small
+  if (ok.length && !ok.includes(underlying())) { // open the position the file belongs to
+    const t = ok.find(x => valid().some(r => r.t === x)); if (t) $('i-target').value = t; else if (!single() && known[ok[0]] && ['SPY', 'QQQ'].includes(ok[0])) $('i-with').value = ok[0];
+  }
+  if (ok.length) { dropSet = false; legSig = ''; fillUnderlying(); render(); said.unshift(`Loaded real quotes for ${ok.join(', ')}.${ok.includes(underlying()) ? '' : ' Add that ticker to your portfolio to use them.'}`); }
+  $('px-said').textContent = said.join(' ');
+}
+$('px-file').onchange = ev => { readChains([...ev.target.files]); ev.target.value = ''; };
+$('px-off').onclick = () => { delete chains[underlying()]; legSig = ''; fillUnderlying(); render(); $('px-said').textContent = 'Quotes removed. Showing model prices.'; };
 function drawDecision(o, u, e) {
   $('chosen').textContent = onCalls(o) ? `${$('verdict').textContent}, ${e.label}` : o.legs.length ? `${o.n} × ${u}, ${e.label}: ${name(o)}` : name(o);
-  const sig = u + e.label + o.id;
+  const sig = u + e.label + o.id + (o.legs.map(l => l.real ? 1 : 0)) + (chains[u]?.on || '') + (chains[u]?.at || '');
   if (sig !== legSig) {
     legSig = sig;
-    $('legs').innerHTML = o.legs.map((l, i) => `<label><span>${l.q > 0 ? 'Buy' : o.family === 'write' || o.family === 'collar' ? 'Write' : 'Sell'} ${l.k} ${l.type}, price per share</span><input id="q${i}" data-q="${l.type + l.k}" type="number" inputmode="decimal" min="0" step="0.01" value="${l.quoted ? l.price : ''}" placeholder="${l.price.toFixed(2)}"></label>`).join('');
+    $('legs').innerHTML = o.legs.map((l, i) => `<label><span>${l.q > 0 ? 'Buy' : o.family === 'write' || o.family === 'collar' ? 'Write' : 'Sell'} ${l.k} ${l.type}, ${l.real ? `real ${l.q > 0 ? 'ask' : 'bid'}` : 'price'} per share</span><input id="q${i}" data-q="${l.type + l.k}" type="number" inputmode="decimal" min="0" step="0.01" value="${l.quoted ? l.price : ''}" placeholder="${l.price.toFixed(2)}"></label>`).join('');
   } else o.legs.forEach((l, i) => { if (!l.quoted) $('q' + i).placeholder = l.price.toFixed(2); });
 }
 // A copied decision is the student's own note, so it names the site instead of saying "my test"
 const asNote = x => '- ' + x.replaceAll('In my test', 'In the Hedge Outlook test').replaceAll('so I can’t tell', 'so the site can’t tell').replaceAll('I have no', 'The site has no').replaceAll('so I can’t say', 'so the site can’t say');
 const memo = () => {
   const s = [`${$('chosen').textContent}`, `Meets limits: ${sel().ok ? 'yes' : 'no'}. Loss limit ${usd(C.limit)}, move tested ${Math.round(C.drop * 100)}%.`,
-    `${sel().premium < 0 ? 'Premium received' : 'Premium paid'} ${usd(Math.abs(sel().premium))}${sel().legs.length ? (sel().legs.every(l => l.quoted) ? ' (broker quotes)' : ' (model prices)') : ''}. Maximum loss tested ${usd(sel().worst)}, unhedged ${usd(R.none.worst)}.`];
+    `${sel().premium < 0 ? 'Premium received' : 'Premium paid'} ${usd(Math.abs(sel().premium))}${sel().legs.length ? ` (${priceSource(sel())})` : ''}. Maximum loss tested ${usd(sel().worst)}, unhedged ${usd(R.none.worst)}.`];
   { const { S, now } = planState(underlying()); if (now) s.push(`Scenario I expect: ${now.n.toLowerCase()}, to $${(C.S * (1 + now.x * C.betaU)).toFixed(2)} by ${expNow().label}. This position then makes or loses ${side$(sel().pl(Math.max(-1, now.x)))}, against ${side$(R.none.pl(Math.max(-1, now.x)))} with no hedge.`); }
   if (sel().family === 'write') { const v = Hedge.covered(C, sel()); s.push(`Breakeven $${v.breakeven.toFixed(2)}. Sale price if called $${v.sale.toFixed(2)} with the premium. Most it can make ${usd(v.max)}. Chance of being called ${Math.round(v.chance * 100)}%.`); }
   if (single()) { const h = holding(), g = valid().reduce((a, r) => a + Math.abs(num(r.sh) * num(r.p)), 0), f = score(h, g); s.splice(1, 0, `Hedge score ${f.total} out of 100 (${label(f.total).toLowerCase()}). ${f.gain === null ? '' : `${f.gain < 0 ? 'Down' : 'Up'} ${Math.abs(f.gain * 100).toFixed(0)}% since purchase. `}${when(f)}.`); s.push('For:', ...CASE.yes.map(asNote), 'Against:', ...CASE.no.map(asNote)); }
@@ -435,11 +473,11 @@ const memo = () => {
 function drawLog() {
   $('log').innerHTML = log.length ? `<h3>Saved decisions</h3>` + log.map((l, i) => `<article><p><strong>${esc(l.when)}</strong>\n${esc(l.text)}</p><button type="button" data-drop="${i}">Delete</button></article>`).join('') + `<p class="note">Saved in this browser only, and co-chairs and faculty can’t see it. Copy a decision to share it.</p>` : '';
 }
-const state = () => ({ day: PRICES_DAY, rows, sample, quotes, pick, mode, plan, group, log, dropSet, ivSet, lims, v: 4, f: Object.fromEntries(FIELDS.map(i => [i, $(i).type === 'checkbox' ? $(i).checked : $(i).value])) });
+const state = () => ({ day: PRICES_DAY, rows, sample, quotes, chains, pick, mode, plan, group, log, dropSet, ivSet, lims, v: 4, f: Object.fromEntries(FIELDS.map(i => [i, $(i).type === 'checkbox' ? $(i).checked : $(i).value])) });
 function save() { if (KEY !== 'hedge-nosave') try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} }
 function load(s) {
   if (!s || !Array.isArray(s.rows)) return false;
-  ({ rows, sample, quotes = {}, pick = null, mode = 'hedge', plan = {}, group = null, log = [], dropSet = false, ivSet = false, lims = lims } = s); drawRows(); drawTargets();
+  ({ rows, sample, quotes = {}, chains = {}, pick = null, mode = 'hedge', plan = {}, group = null, log = [], dropSet = false, ivSet = false, lims = lims } = s); drawRows(); drawTargets();
   if (!(s.v >= 2)) delete s.f?.['i-limit'], delete s.f?.['i-budget'];
   if (s.f && ((!(s.v >= 3) && s.f['i-allow'] === 'spread') || (s.v === 3 && s.f['i-allow'] === 'collar'))) s.f['i-allow'] = 'fund'; // earlier defaults
   for (const i of FIELDS) if (s.f && i in s.f) { const e = $(i); if (e.type === 'checkbox') e.checked = s.f[i]; else { const old = e.value; e.value = s.f[i]; if (e.tagName === 'SELECT' && !e.value) e.value = old; } }
@@ -512,7 +550,7 @@ async function readFile(f) {
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); let last;
       for (const n of wb.SheetNames) { last = Importer.parse(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }), known); if (last.rows.length) break; }
       take(last, f.name);
-    } else take(Importer.parse(Importer.split(await f.text()), known), f.name);
+    } else { const text = await f.text(); if (Importer.isChain(text)) { say('That’s an option quote file, so I loaded it as real option prices.'); await readChains([f]); return jump('answer'); } take(Importer.parse(Importer.split(text), known), f.name); }
   } catch (e) { say(e.message || 'That file could not be read. Save it as CSV and try again.'); }
 }
 const say = t => { $('u-said').textContent = t; if (t) $('posnote').textContent = t; };
@@ -574,7 +612,7 @@ function advise(o, u) {
   if (o.legs.length && f && f.date && !inside && !f.due) add('Expiration', `Earnings are ${f.own ? 'on' : 'around'} ${pretty(f.date)}, after this expires. ${o.family === 'write' ? 'That keeps the report out of the trade, which suits writing calls.' : 'If the report is your reason to hedge, choose a later expiration under Assumptions and limits.'}`);
   else if (o.legs.length && inside && o.family === 'write') add('Earnings', `The report comes before expiration. That raises the premium, but you give up any jump past $${ks[0]}.`);
   if (o.legs.length && one && o.family !== 'long') { const left = Math.abs(num(holding().sh)) - n; if (left >= 1) add('Size', `This covers ${n.toLocaleString('en-US')} shares and leaves ${Math.round(left).toLocaleString('en-US')} ${o.family === 'write' ? 'with their full upside' : 'unhedged'}.`); }
-  if (o.legs.length === 1 && o.premium > 0 && o.affordable && o.family !== 'long') add('Price to pay', `The model price is $${per.toFixed(2)} a share. Above $${(C.budget / n).toFixed(2)} it exceeds your premium budget, so keep any limit order below that.`);
+  if (o.legs.length === 1 && o.premium > 0 && o.affordable && o.family !== 'long') add('Price to pay', `The ${o.legs[0].real ? 'real ask' : o.legs[0].quoted ? 'price you entered' : 'model price'}, with costs, is $${per.toFixed(2)} a share. Above $${(C.budget / n).toFixed(2)} it exceeds your premium budget, so keep any limit order below that.`);
   return { head, tone, T: T.slice(0, 5) };
 }
 function drawAdvice(o, u) {

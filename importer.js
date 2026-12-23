@@ -71,6 +71,29 @@ const Importer = (() => {
     const rows = [...got.values()].map(o => ({ ...o, sh: +o.sh.toFixed(4), c: o.c > 0 ? +o.c.toFixed(4) : '' })).filter(o => o.sh);
     return { rows, skipped, noBeta: rows.filter(o => o.guess).map(o => o.t), noCost: rows.filter(o => o.c === '').map(o => o.t), noPrice: rows.filter(o => o.p === '').map(o => o.t), error: rows.length ? '' : 'No stock or fund holdings found in that file.' };
   }
-  return { split, parse, num };
+  // Option chain with real quotes, such as the CSV from Cboe's delayed quote table. Contracts are read from their option symbols, so the date format doesn't matter.
+  const OCC = /^\.?([A-Z]{1,6})\s*(\d{6})([CP])(\d{8})$/, MONTHS = 'JanFebMarAprMayJunJulAugSepOctNovDec', two = n => String(n).padStart(2, '0');
+  const isChain = text => /\b[A-Z]{1,6}\s*\d{6}[CP]\d{8}\b/.test(text.slice(0, 20000)) && /\bbid\b/i.test(text) && /\bask\b/i.test(text);
+  function chain(text, tickers, dates) { // dates: the expirations to keep, as yyyy-mm-dd
+    const grid = split(text), top = grid.findIndex(r => r.some(x => /^bid$/i.test(x)) && r.some(x => /^ask$/i.test(x)));
+    if (top < 0) return { error: 'No bid and ask columns found. Use the CSV from Cboe’s quote table without changing it.' };
+    const head = grid[top].map(x => x.toLowerCase()), col = (n, j) => { const i = head.indexOf(n, j + 1); return i < 0 ? head.indexOf(n) : i; };
+    const info = grid.slice(0, top).flat().join(' '), m = info.match(/([A-Z][a-z]{2})[a-z]* (\d{1,2}), (\d{4})(?: at (\d{1,2}:\d{2} [AP]M))?/), y = info.match(/Date\D*(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D/);
+    const mon = m ? MONTHS.indexOf(m[1]) / 3 : -1, on = Number.isInteger(mon) && mon >= 0 ? `${m[3]}-${two(mon + 1)}-${two(m[2])}` : y ? `${y[1]}-${two(y[2])}-${two(y[3])}` : '';
+    const last = num(info.match(/Last:\s*([\d.,]*\d)/)?.[1]), exp = {}, seen = new Set(); let root = '', used = 0;
+    for (const r of grid.slice(top + 1)) r.forEach((x, j) => {
+      const o = x.match(OCC); if (!o || (root && o[1] !== root)) return; root = o[1];
+      const d = `20${o[2].slice(0, 2)}-${o[2].slice(2, 4)}-${o[2].slice(4)}`, k = o[4] / 1000; seen.add(d);
+      if (!dates.includes(d) || (last > 0 && (k < last * .4 || k > last * 1.8))) return;
+      const q = (exp[d] ||= {})[k] ||= [0, 0, 0, 0], b = num(r[col('bid', j)]) || 0, a = num(r[col('ask', j)]) || 0;
+      q.splice(o[3] === 'C' ? 0 : 2, 2, b, a); if (b > 0 && a >= b) used++;
+    });
+    if (!root) return { error: 'No option contracts found in that file.' };
+    const t = tickers.find(x => x.replace(/[^A-Z]/g, '') === root) || root;
+    if (!Object.keys(exp).length) return { t, error: `That ${t} file doesn’t include any monthly expiration I list. Choose all expirations before you download it.` };
+    if (used < 4) return { t, error: `That ${t} file has almost no bid and ask prices. Download it while the market is open or shortly after the close.` };
+    return { t, last: last > 0 ? last : null, on, at: m?.[4] || '', exp };
+  }
+  return { split, parse, num, chain, isChain };
 })();
 if (typeof module !== 'undefined') module.exports = Importer;
