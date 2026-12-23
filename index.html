@@ -186,7 +186,7 @@
       <p><b id="g-name"></b></p><p id="g-state"></p>
       <div id="g-invite" hidden><label for="g-link">Invite link for your members</label><div class="row"><input id="g-link" readonly><button id="g-copy" type="button">Copy invite</button></div><button id="g-reset" type="button" class="quiet">Make a new link</button></div>
       <div class="buttons"><button id="g-push" type="button" class="primary">Update for everyone</button><button id="g-load" type="button"></button><button id="g-own" type="button">Back to my own holdings</button><button id="g-stop" type="button">Stop sharing</button><button id="g-leave" type="button">Leave this portfolio</button></div>
-      <div id="g-people" hidden><h3>Members</h3><p class="note">Roles are self-selected, so confirm who someone is before you let them edit. Members’ analysis stays private to them.</p><ul id="g-list"></ul></div>
+      <div id="g-people" hidden><h3>Members</h3><p class="note">People choose their role before they join and can’t change it while they’re in your portfolio. Confirm who someone is before you let them edit. Members’ analysis stays private to them.</p><ul id="g-list"></ul></div>
     </div>
     <p id="g-said" role="status"></p>
   </div>
@@ -250,13 +250,13 @@
   <div class="headrow"><h2 id="d-title"></h2><button id="d-close" type="button" class="x" aria-label="Close">×</button></div>
   <p id="d-lead" hidden></p>
   <div id="d-google"><p>I store your name, your role and any portfolio you share. Google also gives me your email address. Your analysis stays in your browser. <a href="privacy.html">Privacy</a></p><button id="d-go" type="button" class="primary">Continue with Google</button></div>
-  <div id="d-role" hidden><fieldset><legend>You can change this later.</legend>
+  <div id="d-role" hidden><fieldset><legend>Choose carefully. Your role is locked once you join someone’s portfolio.</legend>
     <label><input type="radio" name="role" value="member"><span><b>Member</b> Join a portfolio and analyze it</span></label>
     <label><input type="radio" name="role" value="cochair"><span><b>Co-chair</b> Share a portfolio and invite members</span></label>
     <label><input type="radio" name="role" value="faculty"><span><b>Faculty</b> Share a portfolio and invite members</span></label></fieldset>
     <button id="d-finish" type="button" class="primary">Finish sign-up</button></div>
-  <div id="d-invite" hidden><p>You’re invited to <b id="d-what"></b>. The people running it will see your name and role. They won’t see your analysis or saved decisions.</p><button id="d-join" type="button" class="primary">Join</button></div>
-  <div id="d-account" hidden><p id="d-who"></p><label for="d-role2">Role</label><select id="d-role2"><option value="member">Member</option><option value="cochair">Co-chair</option><option value="faculty">Faculty</option></select>
+  <div id="d-invite" hidden><p>You’re invited to <b id="d-what"></b>. The people running it will see your name and role. They won’t see your analysis or saved decisions.</p><p>You’ll join as <b id="d-as"></b>. You can’t change your role while you’re in this portfolio.</p><button id="d-join" type="button" class="primary">Join</button></div>
+  <div id="d-account" hidden><p id="d-who"></p><label for="d-role2">Role</label><select id="d-role2"><option value="member">Member</option><option value="cochair">Co-chair</option><option value="faculty">Faculty</option></select><p id="d-locked" class="note" hidden>Your role is locked while you’re in someone else’s portfolio. To change it, leave that portfolio first.</p>
     <div class="buttons"><button id="d-out" type="button">Sign out</button><button id="d-del" type="button">Delete my account</button></div></div>
   <p id="d-said" role="status"></p>
 </dialog>

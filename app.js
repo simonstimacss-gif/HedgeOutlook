@@ -593,6 +593,8 @@ const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => 'a
 const inviteLink = () => `${location.origin}${location.pathname}#join-${code}`;
 const readInvite = s => String(s).trim().match(/(?:^|#)(?:join-)?([a-z2-7]{20})$/i)?.[1].toLowerCase();
 const D = (...p) => fb.doc(fb.db, ...p);
+const locked = () => (prof?.groups || []).length > 0; // in someone else's portfolio, so the role can't change
+const inGroup = (id, on) => ({ name: me.name, groups: on ? fb.arrayUnion(id) : fb.arrayRemove(id) });
 const show = (id, on) => { $(id).hidden = !on; };
 
 const packed = () => ({ allow: $('i-allow').value, at: Date.now(), rows: valid().slice(0, 300).map(r => ({ t: r.t, sh: num(r.sh), c: num(r.c), p: r.ap && known[r.t] ? 0 : num(r.p), b: r.ab && known[r.t] ? null : num(r.b) })) });
@@ -616,7 +618,7 @@ function hush() { stops.forEach(f => f()); stops = []; live = null; people = [];
 function watch() { // live connection to the open portfolio
   hush(); if (!group?.id || !prof) return;
   const id = group.id, on = f => x => { if (group?.id === id) f(x); };
-  const gone = on(() => { hush(); gsay(group.at ? 'This portfolio is no longer shared with you. Your copy still works in this browser.' : 'This portfolio is no longer shared with you.'); fb.deleteDoc(D('users', me.uid, 'joined', id)).catch(() => {}); if (!group.at) group = null; else group.lead = false; drawGroup(); save(); });
+  const gone = on(() => { hush(); gsay(group.at ? 'This portfolio is no longer shared with you. Your copy still works in this browser.' : 'This portfolio is no longer shared with you.'); fb.deleteDoc(D('users', me.uid, 'joined', id)).catch(() => {}); fb.updateDoc(D('users', me.uid), inGroup(id, false)).catch(() => {}); if (!group.at) group = null; else group.lead = false; drawGroup(); save(); });
   const lost = on(e => e.code === 'permission-denied' ? gone() : gsay('The shared portfolio couldn’t load. Check your connection and reload.'));
   stops.push(fb.onSnapshot(D('portfolios', id), on(s => {
     if (!s.exists()) { if (!s.metadata.fromCache) gone(); return; }
@@ -640,11 +642,13 @@ function drawPeople() {
   show('g-people', !!group?.lead); if (!group?.lead) return;
   $('g-list').innerHTML = people.map(p => { const own = p.id === live?.owner; return `<li><span><b>${esc(p.name)}</b> ${ROLES[p.role] || ''}${own ? ', created this' : ''}</span>${own || p.id === me.uid ? '' : `<span class="buttons">${leads(p.role) || p.lead ? `<button type="button" data-lead="${esc(p.id)}">${p.lead ? 'Stop editing' : 'Let them edit'}</button>` : ''}<button type="button" data-kick="${esc(p.id)}">${sure === 'k' + p.id ? 'Click again to remove' : 'Remove'}</button></span>`}</li>`; }).join('');
 }
+function drawRole() { if (!prof) return; $('d-role2').disabled = locked(); $('d-role2').value = prof.role; show('d-locked', locked()); }
 function drawGroup() {
   const got = group?.rev > 0, newer = got && live && live.rev > group.rev, lead = !!(prof && group?.lead), own = !!(me && live?.owner === me.uid);
   show('groupbar', got); if (got) $('groupbar').textContent = `${group.name}, shared portfolio. Updated ${stamp(group.at)}.${newer ? ' A newer version is ready under Portfolio.' : group.edited ? ' You’ve changed the holdings in your copy.' : ''}`;
   $('b-acct').textContent = prof ? 'My account' : me ? 'Finish sign-up' : 'Sign up with Google'; $('b-acct').disabled = !fb;
   show('g-signin', !prof); show('g-out', !!prof && !group); show('g-in', !!group && !!prof); show('g-new', !!prof && leads(prof.role)); show('g-notlead', !!prof && !leads(prof.role));
+  $('g-notlead').textContent = `Co-chairs and faculty can share a portfolio. ${locked() ? 'Your role is locked while you’re in someone else’s portfolio.' : 'You can change your role in My account.'}`; drawRole();
   const others = mineList.filter(p => p.id !== group?.id); show('g-mine', !!prof && others.length > 0);
   $('g-minelist').innerHTML = others.map(p => `<button type="button" data-open="${esc(p.id)}">${esc(p.name)}</button>`).join('');
   if (!group) return;
@@ -684,7 +688,7 @@ $('g-stop').onclick = () => twice('stop', () => saving(async () => {
   const b = fb.writeBatch(fb.db); if (code) b.delete(D('invites', code)); b.delete(D('portfolios', id, 'lead', 'invite')); b.delete(D('portfolios', id)); b.delete(D('portfolios', id, 'members', me.uid)); b.delete(D('users', me.uid, 'joined', id));
   hush(); await b.commit(); closeShared(false); gsay('Sharing stopped. The holdings are still here in your browser.');
 }));
-$('g-leave').onclick = () => twice('leave', () => saving(async () => { const id = group.id, b = fb.writeBatch(fb.db); b.delete(D('portfolios', id, 'members', me.uid)); b.delete(D('users', me.uid, 'joined', id)); hush(); await b.commit(); closeShared(true); gsay('You left the shared portfolio. Your own holdings are back.'); }));
+$('g-leave').onclick = () => twice('leave', () => saving(async () => { const id = group.id, b = fb.writeBatch(fb.db); b.delete(D('portfolios', id, 'members', me.uid)); b.delete(D('users', me.uid, 'joined', id)); b.update(D('users', me.uid), inGroup(id, false)); hush(); await b.commit(); closeShared(true); gsay('You left the shared portfolio. Your own holdings are back.'); }));
 $('g-own').onclick = () => { closeShared(true); gsay('Your own holdings are back. The shared portfolio is still in your list.'); };
 $('g-minelist').onclick = ev => { const b = ev.target.closest('[data-open]'); if (b) { gsay(''); openShared(b.dataset.open); } };
 $('g-list').onclick = ev => {
@@ -705,7 +709,7 @@ async function offer() {
 }
 $('d-join').onclick = async () => {
   const { c, p, name } = invited; $('d-said').textContent = 'Joining…';
-  try { const b = fb.writeBatch(fb.db); b.set(D('portfolios', p, 'members', me.uid), { name: prof.name, role: prof.role, lead: false, code: c }); b.set(D('users', me.uid, 'joined', p), { name }); await b.commit(); invited = null; pend(''); $('d-acct').close(); gsay(''); openShared(p); }
+  try { const b = fb.writeBatch(fb.db); b.set(D('portfolios', p, 'members', me.uid), { name: prof.name, role: prof.role, lead: false, code: c }); b.set(D('users', me.uid, 'joined', p), { name }); b.update(D('users', me.uid), inGroup(p, true)); await b.commit(); invited = null; pend(''); $('d-acct').close(); gsay(''); openShared(p); }
   catch { $('d-said').textContent = 'That invite doesn’t work any more, or your connection dropped. Ask for a new link or try again.'; }
 };
 $('g-join').onclick = () => { const c = readInvite($('g-code').value); if (!c) return gsay('That doesn’t look like an invite. Paste the whole link.'); $('g-code').value = ''; gsay(''); pend(c); offer(); };
@@ -719,7 +723,7 @@ function openDialog() {
   for (const s of ['google', 'role', 'invite', 'account']) show('d-' + s, s === step);
   $('d-title').textContent = { google: 'Sign up or sign in', role: 'What’s your role?', invite: 'Join a shared portfolio', account: 'My account' }[step];
   show('d-lead', !!pend() && step === 'google'); $('d-said').textContent = '';
-  if (step === 'invite') $('d-what').textContent = invited.name; if (step === 'account') { $('d-who').textContent = `${prof.name}, ${me.email}`; $('d-role2').value = prof.role; }
+  if (step === 'invite') { $('d-what').textContent = invited.name; $('d-as').textContent = ROLES[prof.role]; } if (step === 'account') { $('d-who').textContent = `${prof.name}, ${me.email}`; drawRole(); }
   if (!$('d-acct').open) $('d-acct').showModal();
 }
 $('b-acct').onclick = $('g-start').onclick = () => fb ? openDialog() : gsay('Sign-in couldn’t load. Check your connection and reload.');
@@ -735,6 +739,7 @@ $('d-finish').onclick = async () => {
   try { await fb.setDoc(D('users', me.uid), p); prof = p; $('d-acct').close(); ready(); } catch { $('d-said').textContent = 'That didn’t save. Check your connection and try again.'; }
 };
 $('d-role2').onchange = async () => {
+  if (locked()) return drawRole();
   const p = { ...prof, role: $('d-role2').value }; $('d-said').textContent = 'Saving…';
   try { await fb.setDoc(D('users', me.uid), p); prof = p; await Promise.all(mineList.map(x => fb.updateDoc(D('portfolios', x.id, 'members', me.uid), { role: p.role }).catch(() => {}))); $('d-said').textContent = 'Role changed.'; } catch { $('d-role2').value = prof.role; $('d-said').textContent = 'That didn’t save. Try again.'; }
   drawGroup();
@@ -746,14 +751,24 @@ $('d-del').onclick = async ev => {
   try {
     for (const x of mineList) if ((await fb.getDoc(D('portfolios', x.id)).catch(() => null))?.data()?.owner === me.uid) { $('d-said').textContent = `You created ${x.name}. Open it and choose Stop sharing first.`; return; }
     await fb.signIn(true); hush(); // Google asks again before an account can be deleted
-    for (const x of mineList) { await fb.deleteDoc(D('portfolios', x.id, 'members', me.uid)).catch(() => {}); await fb.deleteDoc(D('users', me.uid, 'joined', x.id)); }
+    for (const x of mineList) { const b = fb.writeBatch(fb.db); b.delete(D('portfolios', x.id, 'members', me.uid)); b.delete(D('users', me.uid, 'joined', x.id)); b.update(D('users', me.uid), inGroup(x.id, false)); await b.commit(); }
     await fb.deleteDoc(D('users', me.uid)); const k = KEY; await fb.deleteUser(); try { localStorage.removeItem(k); } catch {}
   } catch { $('d-said').textContent = 'Your account wasn’t fully deleted. Sign in again and retry.'; }
 };
+// Matches the role lock to the portfolios this person is really in, for example after being removed while away
+async function checkGroups() {
+  const had = prof.groups || [];
+  for (const id of new Set([...had, ...mineList.map(p => p.id)])) try {
+    const m = await fb.getDoc(D('portfolios', id, 'members', me.uid)), s = m.exists() ? await fb.getDoc(D('portfolios', id)) : null;
+    if (!s?.exists()) { const b = fb.writeBatch(fb.db); if (s) b.delete(m.ref); b.delete(D('users', me.uid, 'joined', id)); b.update(D('users', me.uid), inGroup(id, false)); await b.commit(); }
+    else if (s.data().owner !== me.uid && !had.includes(id)) await fb.updateDoc(D('users', me.uid), inGroup(id, true));
+  } catch {}
+}
 async function ready() {
   try { mineList = (await fb.getDocs(fb.collection(fb.db, 'users', me.uid, 'joined'))).docs.map(d => ({ id: d.id, name: d.data().name })); } catch {}
   fb.onSnapshot(fb.collection(fb.db, 'users', me.uid, 'joined'), q => { mineList = q.docs.map(d => ({ id: d.id, name: d.data().name })); drawGroup(); }, () => {});
-  drawGroup(); watch(); offer();
+  fb.onSnapshot(D('users', me.uid), s => { if (s.exists() && prof) { prof = { ...s.data(), name: me.name }; drawGroup(); } }, () => {});
+  drawGroup(); watch(); offer(); checkGroups();
 }
 // Each account keeps its own work in this browser, so a shared computer doesn't mix people up
 async function signedIn(u) {
@@ -765,7 +780,7 @@ async function signedIn(u) {
     localStorage.removeItem(KEY); KEY = 'hedge-desk-v1:' + uid; save(); // first sign-in here keeps the work already on screen
   }
   me = u; prof = null; if (!u) return void (drawGroup(), offer());
-  try { const s = await fb.getDoc(D('users', u.uid)); prof = s.exists() ? s.data() : null; } catch { drawGroup(); return gsay('Your account couldn’t load. Check your connection and reload.'); }
+  try { const s = await fb.getDoc(D('users', u.uid)); prof = s.exists() ? { ...s.data(), name: u.name } : null; } catch { drawGroup(); return gsay('Your account couldn’t load. Check your connection and reload.'); }
   if ($('d-acct').open) $('d-acct').close(); if (!prof) { drawGroup(); return openDialog(); } ready();
 }
 import('./firebase.js').then(async m => { fb = await m.connect(); drawGroup(); fb.watchUser(u => signedIn(u)); }).catch(() => { gsay('Sign-in couldn’t load. Everything else here still works.'); });

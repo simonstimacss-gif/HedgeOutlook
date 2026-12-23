@@ -10,11 +10,20 @@ service cloud.firestore {
     function creating(p) { return request.auth != null && !exists(pf(p)) && getAfter(pf(p)).data.owner == uid(); }
 
     match /users/{u} {
-      allow read, delete: if request.auth != null && uid() == u;
-      allow create, update: if request.auth != null && uid() == u
-        && request.resource.data.keys().hasOnly(['name', 'role'])
-        && request.resource.data.name == request.auth.token.name
-        && request.resource.data.role in ['member', 'cochair', 'faculty'];
+      // groups lists the portfolios this person joined. While it has any, the role can't change.
+      function groups(d) { return d.get('groups', []); }
+      function okUser(d) {
+        return d.keys().hasOnly(['name', 'role', 'groups']) && d.name == request.auth.token.name
+          && d.role in ['member', 'cochair', 'faculty'] && groups(d) is list && groups(d).size() <= 50;
+      }
+      // One portfolio can come off the list at a time, and only once this person is no longer in it
+      function leftOnly(gone) { return gone.size() == 0 || (gone.size() == 1 && !existsAfter(mem(gone[0], u))); }
+      allow read: if request.auth != null && uid() == u;
+      allow delete: if request.auth != null && uid() == u && groups(resource.data).size() == 0;
+      allow create: if request.auth != null && uid() == u && okUser(request.resource.data) && groups(request.resource.data).size() == 0;
+      allow update: if request.auth != null && uid() == u && okUser(request.resource.data)
+        && (request.resource.data.role == resource.data.role || (groups(resource.data).size() == 0 && groups(request.resource.data).size() == 0))
+        && leftOnly(groups(resource.data).removeAll(groups(request.resource.data)));
       match /joined/{p} {
         allow read, delete: if request.auth != null && uid() == u;
         allow create, update: if request.auth != null && uid() == u && request.resource.data.keys().hasOnly(['name'])
@@ -47,9 +56,9 @@ service cloud.firestore {
         // Your own entry, or everyone's if you run the portfolio
         allow get: if request.auth != null && (uid() == m || isLead(p));
         allow list: if isLead(p);
-        // Joining needs a working invite, and never gives editing rights
+        // Joining needs a working invite, locks the person's role and never gives editing rights
         allow create: if request.auth != null && uid() == m && okMember(request.resource.data) && (
-          (request.resource.data.lead == false && get(/databases/$(db)/documents/invites/$(request.resource.data.code)).data.p == p)
+          (request.resource.data.lead == false && p in getAfter(user(uid())).data.get('groups', []) && get(/databases/$(db)/documents/invites/$(request.resource.data.code)).data.p == p)
           || (request.resource.data.lead == true && creating(p)));
         allow update: if (isLead(p) && m != get(pf(p)).data.owner && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lead'])
             && (request.resource.data.lead == false || (request.resource.data.lead == true && resource.data.role in ['cochair', 'faculty'])))
