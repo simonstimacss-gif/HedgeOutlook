@@ -3,29 +3,39 @@
 <title>Hedge Outlook</title>
 <meta name="description" content="Rank a portfolio by hedging priority, then compare puts, collars and covered calls by scenario.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap">
+<link rel="canonical" href="https://simonstimacss-gif.github.io/HedgeOutlook/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%2312283d'/%3E%3Cpath d='M5 21h9l13-12' fill='none' stroke='%237fb6e6' stroke-width='3.4'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#12283d">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Hedge Outlook"><meta property="og:title" content="Hedge Outlook">
+<meta property="og:description" content="An options hedging tool for student portfolio managers. Rank your holdings, test an outlook, and see what each hedge protects and what it costs.">
+<meta property="og:url" content="https://simonstimacss-gif.github.io/HedgeOutlook/"><meta property="og:image" content="https://simonstimacss-gif.github.io/HedgeOutlook/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Hedge Outlook: gain or loss with and without a hedge">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head><body>
+<a class="skip" href="#positions">Skip to the analysis</a>
+<noscript><p class="band">Hedge Outlook needs JavaScript to price options. Turn it on and reload the page.</p></noscript>
 <header class="band dark mast">
   <div class="mastrow"><h1>Hedge Outlook</h1><button id="b-acct" type="button" disabled>Sign up with Google</button></div>
   <p id="intro">I built Hedge Outlook to help student portfolio managers decide when a position is worth hedging, and how to do it. It ranks your holdings, prices the options, and shows what each choice protects and what it costs.</p>
   <div class="buttons"><label class="file"><input type="file" id="u-file2" accept=".csv,.tsv,.txt,.xlsx,.xls"><span>Upload portfolio</span></label><a class="btn" href="#fund">Edit holdings</a></div>
+  <p class="note">Prices as of the <span class="asof"></span> close</p>
 </header>
 <nav class="band scroll" aria-label="Sections"><a href="#positions">Priorities</a><a href="#plan">Outlook</a><a href="#answer">Hedge</a><a href="#suggest">My view</a><a href="#ranking">Alternatives</a><a href="#limits">Assumptions</a><a href="#outcomes">Outcomes</a><a href="#news">News</a><a href="#decision">Decision</a><a href="#fund">Portfolio</a><a href="#evidence">Research</a></nav>
 
 <main>
 <section class="band" id="positions">
   <h2>Hedging priorities</h2>
-  <p>The strongest hedge cases usually combine a solid gain since purchase with an upcoming event, most often earnings, that could reverse it. I score each position on that basis.</p>
+  <p>I look first at positions with a solid gain since purchase and an event ahead, most often earnings, that could reverse it. The score shows where to start, not which stock will fall.</p>
   <p id="groupbar" hidden></p>
   <p id="posnote" class="note"></p>
   <div id="pos"></div>
   <details><summary>How the score works</summary>
-    <p>The score runs from 0 to 100. The weights are my own judgment and I haven’t tested them against returns, so use the score to decide where to look first.</p>
+    <p>The score runs from 0 to 100. The weights are my own judgment and I haven’t tested them against returns. A high score means a position deserves a closer look. It doesn’t mean the hedge is worth its cost.</p>
     <ul>
       <li>Earnings timing, up to 25: full points when the report is 3 to 45 days away.</li>
-      <li>Gain since purchase, up to 25: full points at a 40% gain.</li>
+      <li>Gain since purchase, up to 25: full points at a 40% gain. What you paid doesn’t change what the stock does next, and <a href="#evidence">my research</a> found no sign that run-ups lead to declines. The gain counts because it is what you have to protect.</li>
       <li>Your view of the news, up to 20: full points if you expect it to be negative.</li>
       <li>Usual earnings move, up to 20: full points when the stock moves 8% or more on average.</li>
       <li>Position size, up to 10: full points at 20% of the portfolio.</li>
@@ -46,6 +56,7 @@
   <div class="verdict">
     <p class="lead" id="kind"></p>
     <h2 id="verdict"></h2>
+    <p id="terms"></p>
     <p id="why"></p>
     <dl id="figures"></dl>
     <div id="px">
@@ -53,8 +64,8 @@
       <div class="buttons"><label class="file"><input type="file" id="px-file" accept=".csv,.txt" multiple><span>Load real quotes</span></label><button id="px-off" type="button" hidden>Remove quotes</button></div>
       <p id="px-said" role="status"></p>
       <details><summary>How to get real quotes for free</summary>
-        <ol><li>Open <a id="px-link" target="_blank" rel="noopener"></a>.</li><li>Set the filters to show all strikes and all expirations, then view the chain.</li><li>Choose Download CSV.</li><li>Load that file here without opening it in Excel first.</li></ol>
-        <p>Cboe’s quotes are delayed and free to download for your own use. I can’t post them for everyone, so each person loads their own file. It stays in your browser and isn’t shared with your portfolio. Load a file for each ticker you want to price. This one is for <b id="px-t"></b>.</p></details>
+        <ol><li>Open <a href="https://www.cboe.com/delayed_quotes/" target="_blank" rel="noopener">Cboe’s Quotes Dashboard</a> and search for <b id="px-t"></b>.</li><li>Select the Options tab.</li><li>Set Options Range to All, and leave Expiration on All.</li><li>Choose Download CSV, then load the file here without opening it in Excel first.</li></ol>
+        <p>Cboe’s quotes are delayed and free to download for your own use. I can’t post them for everyone, so each person loads their own file. It stays in your browser and isn’t shared with your portfolio. Load a separate file for each ticker you want to price, starting with <b id="px-t2"></b>.</p></details>
     </div>
     <ul id="warnings"></ul>
   </div>
@@ -82,14 +93,15 @@
   <p class="note" id="rankwarn">Premium income has a cost. From 2006 to 2025, an index that wrote S&amp;P 500 calls every month <a href="#calls">trailed the S&amp;P 500</a>.</p>
   <div id="gridbox" class="wide" hidden><table class="rank"><thead><tr><th>Strike</th><th>Premium</th><th>Decline covered</th><th>Breakeven</th><th>Sale price with premium</th><th>Maximum gain</th><th>Probability of assignment</th></tr></thead><tbody id="grid"></tbody></table>
     <p class="note">Premiums include $0.65 a contract. Model prices also take off an estimated 3% bid-ask cost, and those strikes may not be listed, so load real quotes or check your broker.</p></div>
-  <table id="ranktable" class="stack rank"><thead><tr><th>Position</th><th>Contracts</th><th>Premium</th><th>Estimated cost</th><th>Maximum loss</th><th>Result</th></tr></thead><tbody id="rank"></tbody></table>
+  <table id="ranktable" class="stack rank"><thead><tr><th>Position</th><th>Contracts</th><th>Premium</th><th>Average cost</th><th id="rank-loss">Worst loss</th><th>Result</th></tr></thead><tbody id="rank"></tbody></table>
   <details><summary>How I rank the hedges</summary>
     <ol>
       <li>Identify the exposure. Shares you own lose value when the stock falls, so they call for puts. A short position loses when it rises, so it calls for calls. For the whole portfolio, each value is multiplied by its beta and added up.</li>
       <li>Price each strike with Black-Scholes, using the implied volatility above and a higher volatility for lower strikes. Add 3% of each option's price for the bid-ask spread and $0.65 a contract. If you load real quotes, I use the listed strikes instead, buying at the ask and selling at the bid.</li>
       <li>Calculate the loss at expiration for every move from zero to the decline you chose, and keep the hedges that stay within your loss limit and premium budget.</li>
-      <li>Rank by estimated cost: the premium minus what the options would pay back on average, if the market grows 8% a year and moves 90% as much as implied volatility suggests. Both of those figures are assumptions.</li>
+      <li>Rank by estimated cost: the premium minus what the options would pay back on average, if the market grows 8% a year and moves 90% as much as implied volatility suggests. Both of those figures are assumptions. Selling shares costs the return you would expect to give up, less interest on the cash.</li>
     </ol>
+    <p>The worst loss covers only moves up to the one you test. If a hedge covers part of the position, a larger move loses more, as the chart shows. Black-Scholes also assumes options can only be exercised at expiration. US stock options can be exercised early, so puts in particular can cost slightly more than the model says.</p>
     <p>Collars compete with puts for the suggestion, and with put spreads if you allow them. Spreads are off by default because not every student fund permits them. A collar tends to win when the premium budget is tight, because the written call helps pay for the put. For the whole portfolio, I only suggest one if you hold enough SPY or QQQ shares to cover it. Check your fund’s policy and set “Permitted options” to match it.</p>
     <p>I never suggest writing or buying calls on their own as the best hedge. A written call only cushions a decline, and a purchased call adds to your exposure. I include both so you can compare them.</p>
     <p>A whole-portfolio hedge assumes your holdings move with the market exactly as their betas suggest. In practice they won’t, so losses can still exceed the limit.</p></details>
@@ -98,10 +110,10 @@
 <section class="band white" id="limits">
   <h2>Assumptions and limits</h2>
   <div class="grid">
-    <label>Hedge <select id="i-target"></select></label>
+    <label>Position to hedge <select id="i-target"></select></label>
     <label id="l-with">Using options on <select id="i-with"><option>SPY</option><option>QQQ</option></select></label>
     <label>Expiration <select id="i-exp"></select></label>
-    <label>Maximum loss, % <input id="i-limit" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="7"></label>
+    <label>Loss limit, % <input id="i-limit" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="7"></label>
     <label><span id="droplabel">Market decline to hedge, %</span> <input id="i-drop" type="number" inputmode="decimal" min="1" max="90" step="1"></label>
     <label>Premium budget, % <input id="i-budget" type="number" inputmode="decimal" min="0" max="100" step="0.25" value="2"></label>
     <label>Permitted options <select id="i-allow"><option value="buy">Bought options only</option><option value="fund" selected>Bought options, covered calls and collars</option><option value="spread">Bought options, written calls and spreads</option><option value="collar">Everything</option></select></label>
@@ -199,7 +211,7 @@
     <p id="g-said" role="status"></p>
   </div>
   <p class="note" id="samplenote"></p>
-  <table class="hold"><thead><tr><th>Ticker</th><th>Shares</th><th>Cost</th><th>Price</th><th class="beta">Beta</th><th class="val">Value</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  <table class="hold"><thead><tr><th>Ticker</th><th>Shares</th><th>Cost</th><th>Price</th><th class="beta">Beta</th><th class="val">Value</th><th><span class="sr">Remove</span></th></tr></thead><tbody id="rows"></tbody></table>
   <div class="headrow"><button id="b-add" type="button">Add a holding</button><p id="total"></p></div>
   <p class="note">Cost is your average purchase price per share. Enter short positions as negative shares. Beta is how much a holding tends to move when SPY moves 1%. For tickers I cover, prices are the close from <span class="asof"></span> and betas use up to 2 years of data. Prices update after each trading day. Any price you enter yourself stays fixed.</p>
 </section>
@@ -224,7 +236,7 @@
 <section class="band white" id="evidence">
   <h2>Research behind the tool</h2>
   <p>I tested the main ideas on this site before relying on them. These are the results, including the ones that argue against hedging.</p>
-  <dl class="lessons key"><div><dt>50% vs 49%</dt><dd>How often a stock fell after earnings following a run-up of more than 20%, against all reports. A run-up alone doesn’t predict a decline.</dd></div><div><dt>6.1% vs 10.5%</dt><dd>Annual growth of the S&amp;P 500 with a 5% put held continuously, against no hedge. Hedge for a specific reason, not by default.</dd></div><div><dt>6.1% vs 11.0%</dt><dd>Annual return of an index that writes calls every month, against the S&amp;P 500, from 2006 to 2025.</dd></div></dl>
+  <dl class="lessons key"><div><dt>50% vs 49%</dt><dd>How often a stock fell after earnings when it was up more than 20% in 3 months, against all reports. A run-up alone doesn’t predict a decline.</dd></div><div><dt>6.1% vs 10.5%</dt><dd>Annual growth of the S&amp;P 500 with a 5% put held continuously, against no hedge, using modelled option prices from 2005 to 2026. Hedge for a specific reason, not by default.</dd></div><div><dt>6.1% vs 11.0%</dt><dd>Annual return of an index that writes calls every month, against the S&amp;P 500, from 2006 to 2025.</dd></div></dl>
   <details class="more"><summary>Read the full research</summary>
   <h3>A strong run-up points to larger earnings moves, not to a decline</h3>
   <div class="cols">
@@ -246,7 +258,7 @@
     <div><p>Replacing shares with calls has its own cost. Selling your shares and buying calls at today’s price gives roughly the same result as keeping the shares and buying puts at that price. In the table above, that put grew 1.7% a year against 10.5% with no hedge, so the swap is expensive as a standing strategy.</p>
       <p class="note">Yearly BXM and S&amp;P 500 returns are from <a href="https://www.ftportfolios.com/Commentary/MarketCommentary/2026/3/24/an-update-on-covered-call-returns" target="_blank" rel="noopener">First Trust, March 2026</a>. I calculated the annual averages.</p></div>
   </div>
-  <h3>Lessons from my futures research</h3>
+  <h3>What my futures research taught me about testing</h3>
   <dl class="lessons">
     <div><dt>+93%, then −24%</dt><dd>One of my Nasdaq futures setups gained 93% over the 3 years I tuned it on. On 2015 to 2023 data it had never seen, the same rules lost 24%. A strong recent record does not prove that a rule works.</dd></div>
     <div><dt>0 of 63</dt><dd>None of the 63 outside signals I tested, including the VIX curve, yields and dealer positioning, held up over the whole period. For that reason I left market predictions out of this site. The view on the news has to be yours.</dd></div>
@@ -269,6 +281,6 @@
   <p id="d-said" role="status"></p>
 </dialog>
 
-<footer class="band dark"><p id="by">By <b>Simon Stimac</b> &middot; <a href="https://www.linkedin.com/in/simon-stimac-7b885533a" target="_blank" rel="noopener">LinkedIn</a></p><p>I built Hedge Outlook for education. It is not investment advice. Earnings dates are estimates from SEC filings and headlines come from Yahoo Finance. Prices are as of the close on <span class="asof"></span>, updated after each trading day. <a href="privacy.html">Privacy</a>. Confirm strikes, expirations and quotes with your broker, and follow your fund’s rules on options.</p></footer>
+<footer class="band dark"><p id="by">By <b>Simon Stimac</b> &middot; <a href="https://www.linkedin.com/in/simon-stimac-7b885533a" target="_blank" rel="noopener">LinkedIn</a> &middot; <a href="privacy.html">Privacy</a></p><p>I built Hedge Outlook for education. It is not investment advice. Earnings dates are estimates from SEC filings and headlines come from Yahoo Finance. Prices are as of the close on <span class="asof"></span>, updated after each trading day. Confirm strikes, expirations and quotes with your broker, and follow your fund’s rules on options.</p></footer>
 <script src="prices.js"></script><script src="hedge.js"></script><script src="importer.js"></script><script src="app.js"></script>
 </body></html>
