@@ -132,6 +132,15 @@ const Hedge = (() => {
     const K = o.legs[0].k, sh = 100 * o.n, per = -o.premium / sh;
     return { K, sh, per, premium: -o.premium, cushion: per / c.S, breakeven: c.S - per, sale: K + per, max: sh * (K - c.S + per), chance: greeks(c, o).itm };
   }
-  return { solve, atmVol, implied, mark, covered, greeks, bs, iv, cdf, SPREAD, FEE, DRIFT, VOLSHARE };
+  // How much of a portfolio's risk each position creates over the next `days`. items: [{t, value, beta, vol, jump}], vol a year and jump one day, both in %.
+  // Positions move together through the market only. The rest of each stock's movement, and its earnings day, are its own.
+  function risk(items, days, marketVol) {
+    const T = days / 365, own = x => { const m = Math.min(Math.abs(x.beta) * marketVol, .95 * x.vol); return { m: x.value * m * Math.sign(x.beta), t: x.t, value: x.value, s2: (x.vol * x.vol - m * m) * T + x.jump * x.jump }; };
+    const P = items.map(own), market = P.reduce((a, p) => a + p.m, 0), held = {};
+    for (const p of P) held[p.t] = (held[p.t] || 0) + p.value; // two lots of one stock move as one
+    const part = P.map(p => p.m * market * T + p.value * held[p.t] * p.s2), sum = part.reduce((a, b) => a + b, 0);
+    return { sd: Math.sqrt(Math.max(0, sum)) / 100, shares: part.map(x => sum > 0 ? x / sum : 0) };
+  }
+  return { solve, risk, atmVol, implied, mark, covered, greeks, bs, iv, cdf, SPREAD, FEE, DRIFT, VOLSHARE };
 })();
 if (typeof module !== 'undefined') module.exports = Hedge;

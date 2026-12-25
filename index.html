@@ -27,20 +27,21 @@
 <main>
 <section class="band" id="positions">
   <h2>Hedging priorities</h2>
-  <p>I look first at positions with a solid gain since purchase and an event ahead, most often earnings, that could reverse it. The score shows where to start, not which stock will fall.</p>
+  <p>This ranks your holdings by how much of the portfolio’s risk each one creates, which is how professional risk teams find where to act first. It shows where a hedge would matter most, not which stock will fall.</p>
   <p id="groupbar" hidden></p>
   <p id="posnote" class="note"></p>
+  <p id="posrisk" hidden></p>
   <div id="pos"></div>
-  <details><summary>How the score works</summary>
-    <p>The score runs from 0 to 100. The weights are my own judgment and I haven’t tested them against returns. A high score means a position deserves a closer look. It doesn’t mean the hedge is worth its cost.</p>
+  <details><summary>How the ranking works</summary>
+    <p>Each percentage is that position’s share of the portfolio’s total risk, from today to <span id="riskexp"></span>. The shares add up to 100%. There are no points or weights. Three things raise a position’s share:</p>
     <ul>
-      <li>Earnings timing, up to 25: full points when the report is 3 to 45 days away.</li>
-      <li>Gain since purchase, up to 25: full points at a 40% gain. What you paid doesn’t change what the stock does next, and <a href="#evidence">my research</a> found no sign that run-ups lead to declines. The gain counts because it is what you have to protect.</li>
-      <li>Your view of the news, up to 20: full points if you expect it to be negative.</li>
-      <li>Usual earnings move, up to 20: full points when the stock moves 8% or more on average.</li>
-      <li>Position size, up to 10: full points at 20% of the portfolio.</li>
+      <li><b>Size and volatility.</b> A large position in a stock that moves a lot can dominate the portfolio. I use each stock’s actual movement over the last 3 months.</li>
+      <li><b>How it moves with your other holdings.</b> I use beta, so stocks that rise and fall with the market add to each other’s risk. A short position can offset risk, which shows as a negative share.</li>
+      <li><b>Earnings.</b> If a report is expected before that date, I add its usual earnings move.</li>
     </ul>
-    <p>Positions under 100 shares lose 30% of their score, because one option contract covers 100 shares. A position with no gain is capped at 60.</p></details>
+    <p><b>High priority</b> means a position creates at least 20% of the risk, the most <a href="https://www.cis.upenn.edu/~mkearns/finread/goldman.pdf" target="_blank" rel="noopener">a 1998 Goldman Sachs paper</a> allowed any one position. With more than 10 holdings I use twice an equal share instead, which is my own rule. <b>Medium</b> means at least an equal share.</p>
+    <p>Your gain since purchase and your view of the news don’t change the ranking. They belong in your pitch, so they appear in the case for and against each hedge. <a href="#ranktest">See the research and the test behind this</a>.</p>
+    <p>The estimated loss assumes normal market swings and no average gain. Stocks in the same industry can move together more than beta shows, so treat it as a guide.</p></details>
 </section>
 
 <section class="band dark" id="plan">
@@ -236,8 +237,25 @@
 <section class="band white" id="evidence">
   <h2>Research behind the tool</h2>
   <p>I tested the main ideas on this site before relying on them. These are the results, including the ones that argue against hedging.</p>
-  <dl class="lessons key"><div><dt>50% vs 49%</dt><dd>How often a stock fell after earnings when it was up more than 20% in 3 months, against all reports. A run-up alone doesn’t predict a decline.</dd></div><div><dt>6.1% vs 10.5%</dt><dd>Annual growth of the S&amp;P 500 with a 5% put held continuously, against no hedge, using modelled option prices from 2005 to 2026. Hedge for a specific reason, not by default.</dd></div><div><dt>6.1% vs 11.0%</dt><dd>Annual return of an index that writes calls every month, against the S&amp;P 500, from 2006 to 2025.</dd></div></dl>
+  <dl class="lessons key four"><div><dt>49% vs 18%</dt><dd>In the worst 10% of 8,220 test portfolios, how often the top-ranked position was the one that lost the most: ranking by risk, against the point score I used before.</dd></div><div><dt>50% vs 49%</dt><dd>How often a stock fell after earnings when it was up more than 20% in 3 months, against all reports. A run-up alone doesn’t predict a decline.</dd></div><div><dt>6.1% vs 10.5%</dt><dd>Annual growth of the S&amp;P 500 with a 5% put held continuously, against no hedge, using modelled option prices from 2005 to 2026. Hedge for a specific reason, not by default.</dd></div><div><dt>6.1% vs 11.0%</dt><dd>Annual return of an index that writes calls every month, against the S&amp;P 500, from 2006 to 2025.</dd></div></dl>
   <details class="more"><summary>Read the full research</summary>
+  <h3 id="ranktest">How professional firms decide what to hedge</h3>
+  <p>I read how banks, fund managers, regulators and corporate treasurers approach this. None of the sources I found scores positions with points. Most follow some version of these steps, and the site now does too.</p>
+  <ol class="steps">
+    <li><b>Measure the whole portfolio’s risk.</b> US registered funds that use derivatives beyond a small amount must set written risk guidelines, run stress tests and stay within a limit on value at risk (<a href="https://www.sec.gov/resources-small-businesses/small-business-compliance-guides/use-derivatives-registered-investment-companies-business-development-companies-small-entity" target="_blank" rel="noopener">SEC</a>). That’s the estimated loss above the ranking.</li>
+    <li><b>Find the positions that create it.</b> Goldman Sachs called these “hot spots”. In <a href="https://www.cis.upenn.edu/~mkearns/finread/goldman.pdf" target="_blank" rel="noopener">one of its papers</a>, no single position should create more than 20% of the risk, measured against a benchmark.</li>
+    <li><b>Ask whether the risk is intended.</b> The same paper checks that the risk sits where the manager’s views are strongest. A large position that you have no strong view on is the first one to question.</li>
+    <li><b>Compare every response, including selling.</b> <a href="https://www.aqr.com/insights/research/white-papers/pathetic-protection-the-elusive-benefits-of-protective-puts" target="_blank" rel="noopener">AQR</a> and <a href="https://www.cambridgeassociates.com/insight/portfolio-protection-challenges-with-equity-put-options/" target="_blank" rel="noopener">Cambridge Associates</a> both argue that holding less stock usually works better than buying puts continuously. That’s why each hedge here is compared with trimming.</li>
+    <li><b>Skip hedges that aren’t worth it.</b> In a <a href="https://people.duke.edu/~charvey/Research/Published_Papers/P134_The_theory_and.pdf" target="_blank" rel="noopener">survey of 1,161 firms</a>, two of the main reasons for not using derivatives were too little exposure and costs above the benefits.</li>
+  </ol>
+  <h3>Why the gain since purchase no longer counts</h3>
+  <p>My first version gave up to 25 of 100 points for the gain since purchase, because student pitches usually start there. The research points the other way. A <a href="https://nber.org/papers/w29076" target="_blank" rel="noopener">study of 783 institutional portfolios</a> found that managers were far more likely to sell their biggest winners and losers, and that their sales did about 0.8% a year worse than selling holdings at random.</p>
+  <h3>Testing the new ranking</h3>
+  <p>I built 8,220 random portfolios of 6 to 15 stocks from December 2015 to October 2026, ranked each one using only data available at the time, and followed it for the next 40 trading days.</p>
+  <table class="stack study"><thead><tr><th>Ranking method</th><th>Top pick created the most risk</th><th>Top pick lost the most, worst 10% of portfolios</th></tr></thead><tbody id="rtest"></tbody></table>
+  <p>Most of the improvement comes from size and volatility. A more complex model, with 10 factors drawn from past prices, did no better than beta. Counting the earnings move barely changed the ranking, but it made the size of the risk more accurate: without it, stocks with a report coming moved about 27% more than expected, and with it about 9% more.</p>
+  <p>This ranking identifies risk, not direction. It can’t tell you which stock will fall. Losses beyond the 1 in 20 estimate came up less often than that, in about 3% of the tests, because stocks rose on average.</p>
+  <p class="note">The test uses today’s companies, so firms that collapsed are missing. The old score was tested without a news view, because I have no record of past views.</p>
   <h3>A strong run-up points to larger earnings moves, not to a decline</h3>
   <div class="cols">
     <div><p>I measured 17,294 earnings reactions for 516 stocks from 2018 to 2026. When a stock was up more than 20% in the 3 months before its report, it fell the next session 50% of the time, against 49% for all reports. The average move was still slightly up.</p>

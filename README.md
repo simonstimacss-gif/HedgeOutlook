@@ -6,7 +6,7 @@ An options hedging tool for student portfolio managers, built by Simon Stimac.
 
 ## What it does
 
-- Ranks the positions in a portfolio by how much a hedge deserves a closer look.
+- Ranks the positions in a portfolio by the share of its total risk each one creates (size, volatility, beta and upcoming earnings).
 - Prices puts, collars, covered calls and purchased calls with Black-Scholes, or with real bid and ask prices from a Cboe option chain the user downloads.
 - Compares each strategy across five scenarios, and with selling part of the position or not hedging.
 - Lets co-chairs and faculty share a portfolio with members by invite link. Members' analysis stays in their own browser.
@@ -20,4 +20,4 @@ An options hedging tool for student portfolio managers, built by Simon Stimac.
 
 ## Limits
 
-Model prices are estimates, earnings dates are estimated from past SEC filings, and the ranking weights are my own judgment. This is an educational project and not investment advice.
+Model prices and risk figures are estimates, and earnings dates are estimated from past SEC filings. This is an educational project and not investment advice.
