@@ -566,7 +566,7 @@ $('log').addEventListener('click', ev => { const i = ev.target.dataset.drop; if 
 const STUDY = [['No hedge', 10.5, 51.1], ['Sell 25% of the portfolio', 8.9, 40.2], ['Collar, 5% each side', 7.9, 33.4], ['Put spread, 5% to 15% below', 6.8, 45.6], ['Put, 5% below', 6.1, 46.4], ['Put at today’s price', 1.7, 34.9]];
 $('eb').innerHTML = [['Under 2%', 5], ['2 to 3%', 10], ['3 to 4.5%', 14], ['4.5 to 6%', 19], ['6 to 9%', 26], ['Over 9%', 33]].map(([n, v]) => `<div><span>${n}</span><span><i style="width:${v / 33 * 100}%"></i></span><span>${v}%</span></div>`).join('');
 $('riskexp').textContent = RISK_EXP.label;
-$('rtest').innerHTML = [['Share of portfolio risk', 67, 49], ['Position size only', 45, 36], ['My earlier point score', 22, 18], ['Gain since purchase only', 16, 12], ['Random pick', 10, 9]].map(([n, a, b]) => `<tr><td>${n}</td>${[a, b].map(v => `<td><span class="m">${v}%<i style="width:${v / 67 * 100}%"></i></span></td>`).join('')}</tr>`).join('');
+$('rtest').innerHTML = [['Share of portfolio risk', 67, 49], ['Position size only', 45, 36], ['Gain since purchase only', 16, 12], ['Random pick', 10, 9]].map(([n, a, b]) => `<tr><td>${n}</td>${[a, b].map(v => `<td><span class="m">${v}%<i style="width:${v / 67 * 100}%"></i></span></td>`).join('')}</tr>`).join('');
 $('study').innerHTML = STUDY.map(([n, g, d]) => `<tr><td>${n}</td><td><span class="m">${g}%<i style="width:${g / 10.5 * 100}%"></i></span></td><td><span class="m">${d}%<i style="width:${d / 51.1 * 100}%"></i></span></td></tr>`).join('');
 
 async function readFile(f) {

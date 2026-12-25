@@ -33,7 +33,7 @@
   <p id="posrisk" hidden></p>
   <div id="pos"></div>
   <details><summary>How the ranking works</summary>
-    <p>Each percentage is that position’s share of the portfolio’s total risk, from today to <span id="riskexp"></span>. The shares add up to 100%. There are no points or weights. Three things raise a position’s share:</p>
+    <p>Each percentage is that position’s share of the portfolio’s total risk, from today to <span id="riskexp"></span>. The shares add up to 100%. Three things raise a position’s share:</p>
     <ul>
       <li><b>Size and volatility.</b> A large position in a stock that moves a lot can dominate the portfolio. I use each stock’s actual movement over the last 3 months.</li>
       <li><b>How it moves with your other holdings.</b> I use beta, so stocks that rise and fall with the market add to each other’s risk. A short position can offset risk, which shows as a negative share.</li>
@@ -237,10 +237,10 @@
 <section class="band white" id="evidence">
   <h2>Research behind the tool</h2>
   <p>I tested the main ideas on this site before relying on them. These are the results, including the ones that argue against hedging.</p>
-  <dl class="lessons key four"><div><dt>49% vs 18%</dt><dd>In the worst 10% of 8,220 test portfolios, how often the top-ranked position was the one that lost the most: ranking by risk, against the point score I used before.</dd></div><div><dt>50% vs 49%</dt><dd>How often a stock fell after earnings when it was up more than 20% in 3 months, against all reports. A run-up alone doesn’t predict a decline.</dd></div><div><dt>6.1% vs 10.5%</dt><dd>Annual growth of the S&amp;P 500 with a 5% put held continuously, against no hedge, using modelled option prices from 2005 to 2026. Hedge for a specific reason, not by default.</dd></div><div><dt>6.1% vs 11.0%</dt><dd>Annual return of an index that writes calls every month, against the S&amp;P 500, from 2006 to 2025.</dd></div></dl>
+  <dl class="lessons key four"><div><dt>49% vs 9%</dt><dd>In the worst 10% of 8,220 test portfolios, how often the position ranked first by risk was the one that lost the most, against a random pick.</dd></div><div><dt>50% vs 49%</dt><dd>How often a stock fell after earnings when it was up more than 20% in 3 months, against all reports. A run-up alone doesn’t predict a decline.</dd></div><div><dt>6.1% vs 10.5%</dt><dd>Annual growth of the S&amp;P 500 with a 5% put held continuously, against no hedge, using modelled option prices from 2005 to 2026. Hedge for a specific reason, not by default.</dd></div><div><dt>6.1% vs 11.0%</dt><dd>Annual return of an index that writes calls every month, against the S&amp;P 500, from 2006 to 2025.</dd></div></dl>
   <details class="more"><summary>Read the full research</summary>
   <h3 id="ranktest">How professional firms decide what to hedge</h3>
-  <p>I read how banks, fund managers, regulators and corporate treasurers approach this. None of the sources I found scores positions with points. Most follow some version of these steps, and the site now does too.</p>
+  <p>I read how banks, fund managers, regulators and corporate treasurers approach this. Most follow some version of these steps, and this site is built around them.</p>
   <ol class="steps">
     <li><b>Measure the whole portfolio’s risk.</b> US registered funds that use derivatives beyond a small amount must set written risk guidelines, run stress tests and stay within a limit on value at risk (<a href="https://www.sec.gov/resources-small-businesses/small-business-compliance-guides/use-derivatives-registered-investment-companies-business-development-companies-small-entity" target="_blank" rel="noopener">SEC</a>). That’s the estimated loss above the ranking.</li>
     <li><b>Find the positions that create it.</b> Goldman Sachs called these “hot spots”. In <a href="https://www.cis.upenn.edu/~mkearns/finread/goldman.pdf" target="_blank" rel="noopener">one of its papers</a>, no single position should create more than 20% of the risk, measured against a benchmark.</li>
@@ -248,14 +248,14 @@
     <li><b>Compare every response, including selling.</b> <a href="https://www.aqr.com/insights/research/white-papers/pathetic-protection-the-elusive-benefits-of-protective-puts" target="_blank" rel="noopener">AQR</a> and <a href="https://www.cambridgeassociates.com/insight/portfolio-protection-challenges-with-equity-put-options/" target="_blank" rel="noopener">Cambridge Associates</a> both argue that holding less stock usually works better than buying puts continuously. That’s why each hedge here is compared with trimming.</li>
     <li><b>Skip hedges that aren’t worth it.</b> In a <a href="https://people.duke.edu/~charvey/Research/Published_Papers/P134_The_theory_and.pdf" target="_blank" rel="noopener">survey of 1,161 firms</a>, two of the main reasons for not using derivatives were too little exposure and costs above the benefits.</li>
   </ol>
-  <h3>Why the gain since purchase no longer counts</h3>
-  <p>My first version gave up to 25 of 100 points for the gain since purchase, because student pitches usually start there. The research points the other way. A <a href="https://nber.org/papers/w29076" target="_blank" rel="noopener">study of 783 institutional portfolios</a> found that managers were far more likely to sell their biggest winners and losers, and that their sales did about 0.8% a year worse than selling holdings at random.</p>
-  <h3>Testing the new ranking</h3>
+  <h3>Why the ranking leaves out the gain since purchase</h3>
+  <p>Student pitches often start with the gain since purchase, but it says nothing about how much a position could lose from here. A <a href="https://nber.org/papers/w29076" target="_blank" rel="noopener">study of 783 institutional portfolios</a> found that managers were far more likely to sell their biggest winners and losers, and that their sales did about 0.8% a year worse than selling holdings at random.</p>
+  <h3>Testing the ranking</h3>
   <p>I built 8,220 random portfolios of 6 to 15 stocks from December 2015 to October 2026, ranked each one using only data available at the time, and followed it for the next 40 trading days.</p>
   <table class="stack study"><thead><tr><th>Ranking method</th><th>Top pick created the most risk</th><th>Top pick lost the most, worst 10% of portfolios</th></tr></thead><tbody id="rtest"></tbody></table>
-  <p>Most of the improvement comes from size and volatility. A more complex model, with 10 factors drawn from past prices, did no better than beta. Counting the earnings move barely changed the ranking, but it made the size of the risk more accurate: without it, stocks with a report coming moved about 27% more than expected, and with it about 9% more.</p>
+  <p>Size and volatility do most of the work. A more complex model, with 10 factors drawn from past prices, did no better than beta. Counting the earnings move barely changed the ranking, but it made the size of the risk more accurate: without it, stocks with a report coming moved about 27% more than expected, and with it about 9% more.</p>
   <p>This ranking identifies risk, not direction. It can’t tell you which stock will fall. Losses beyond the 1 in 20 estimate came up less often than that, in about 3% of the tests, because stocks rose on average.</p>
-  <p class="note">The test uses today’s companies, so firms that collapsed are missing. The old score was tested without a news view, because I have no record of past views.</p>
+  <p class="note">The test uses today’s companies, so firms that collapsed are missing.</p>
   <h3>A strong run-up points to larger earnings moves, not to a decline</h3>
   <div class="cols">
     <div><p>I measured 17,294 earnings reactions for 516 stocks from 2018 to 2026. When a stock was up more than 20% in the 3 months before its report, it fell the next session 50% of the time, against 49% for all reports. The average move was still slightly up.</p>
@@ -267,7 +267,7 @@
   <p>I ran one-month S&amp;P 500 hedges from October 2005 to December 2026, renewed every month. Option prices were modelled from the VIX, because I did not have historical option quotes, so treat the differences between hedges as approximate.</p>
   <table class="stack study"><thead><tr><th>Strategy, held continuously</th><th>Annual growth</th><th>Maximum drawdown</th></tr></thead><tbody id="study"></tbody></table>
   <p>Selling a quarter of the portfolio cut the drawdown more than buying 5% puts did, and cost less. That is why I always compare a hedge with simply trimming the position.</p>
-  <p>The collar had the smallest drawdown, but its 7.9% growth is probably overstated, because my model pays more for written calls than the market did. When I lowered those call prices to match the real index below, the collar grew about 6.5% a year with a 37% drawdown. That still beat the 5% put on both measures.</p>
+  <p>The collar had the smallest drawdown, but its 7.9% growth is probably overstated, because my model pays more for written calls than the market did. With call prices set to match the real index below, the collar grew about 6.5% a year with a 37% drawdown. That still beat the 5% put on both measures.</p>
   <p>Hedging only when the S&amp;P 500 was below its 200-day average kept the 5% put’s drawdown at 46% and raised its growth from 6.1% to 8.9% a year. The growth gain showed up both before and after 2016. But from 2016 on, timing it this way protected less, and it was unhedged going into the 2020 crash.</p>
   <h3 id="calls">Writing calls adds income but gives up strong years</h3>
   <div class="cols">
