@@ -644,7 +644,9 @@ function advise(o, u) {
   return { head, tone, T: T.slice(0, 5) };
 }
 function drawAdvice(o, u) {
-  const { head, tone, T } = advise(o, u); $('sg-title').textContent = `My view: ${o === R.none ? 'no hedge' : name(o).replace('Buy', 'buy').replace('Write', 'write').replace(/^(Sell|Close)/, x => x.toLowerCase())}`; $('sg-head').textContent = head + '.'; $('sg-head').className = tone;
+  const { head, tone, T } = advise(o, u); const low = x => x === R.none ? 'no hedge' : name(x).replace('Buy', 'buy').replace('Write', 'write').replace(/^(Sell|Close)/, y => y.toLowerCase()), top = suggest();
+  $('sg-title').textContent = `Suggested hedge: ${top === R.none ? 'none needed' : low(top)}`;
+  $('sg-sel').hidden = o === top; $('sg-sel').textContent = `You’ve selected “${low(o)}” instead. This is how it fits your outlook and limits.`; $('sg-head').textContent = head + '.'; $('sg-head').className = tone;
   $('sg-list').innerHTML = T.map(x => `<li><b>${esc(x.b)}</b><span>${esc(x.t)}</span>${x.go ? `<button type="button" data-go="${esc(x.go.id)}" data-m="${famOf(x.go)}">Show ${esc(name(x.go))}</button>` : ''}</li>`).join('');
 }
 $('sg-list').addEventListener('click', ev => { const b = ev.target.closest('[data-go]'); if (!b) return; mode = b.dataset.m; pick = b.dataset.go; render(); showChip(); jump('answer'); });

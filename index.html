@@ -22,7 +22,7 @@
   <div class="buttons"><label class="file"><input type="file" id="u-file2" accept=".csv,.tsv,.txt,.xlsx,.xls"><span>Upload portfolio</span></label><a class="btn" href="#fund">Edit holdings</a></div>
   <p class="note">Prices as of the <span class="asof"></span> close</p>
 </header>
-<nav class="band scroll" aria-label="Sections"><a href="#positions">Priorities</a><a href="#plan">Outlook</a><a href="#answer">Hedge</a><a href="#suggest">My view</a><a href="#ranking">Alternatives</a><a href="#limits">Assumptions</a><a href="#outcomes">Outcomes</a><a href="#news">News</a><a href="#decision">Decision</a><a href="#fund">Portfolio</a><a href="#evidence">Research</a></nav>
+<nav class="band scroll" aria-label="Sections"><a href="#positions">Priorities</a><a href="#plan">Outlook</a><a href="#answer">Hedge</a><a href="#suggest">Suggested hedge</a><a href="#ranking">Alternatives</a><a href="#limits">Assumptions</a><a href="#outcomes">Outcomes</a><a href="#news">News</a><a href="#decision">Decision</a><a href="#fund">Portfolio</a><a href="#evidence">Research</a></nav>
 
 <main>
 <section class="band" id="positions">
@@ -83,6 +83,7 @@
 </section>
 <section class="band" id="suggest">
   <h2 id="sg-title"></h2>
+  <p id="sg-sel" hidden></p>
   <p id="sg-head" aria-live="polite"></p>
   <ul id="sg-list"></ul>
   <p class="note">Based on the pricing on this page and the assumptions you’ve entered. It updates with every option you select.</p>
